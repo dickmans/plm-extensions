@@ -2673,9 +2673,9 @@ function getPanelSettings(name, params, inputs) {
     if(settings[id].contentSizes.length > 0) settings[id].contentSize = settings[id].contentSizes[0];
 
     if(settings[id].expandContents == null) settings[id].expandContents = false;
+    for(let input of panelType.inputs) {
         let key = input.id;
         settings[id][key] = inputs[key] || input.default
-
     }
 
     if(settings[id].toggleBodyClass !== '') $('body').addClass(settings[id].toggleBodyClass);
