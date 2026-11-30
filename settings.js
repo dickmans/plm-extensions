@@ -1506,7 +1506,7 @@ exports.applications = {
                 tileImage     : true,
             },
             insertBOM : {
-                bomViewName       : null,  // uses common.workspaces.items.defaultBOMView per default
+                bomViewName       : 'Basic',  // Use a view with attachments column if possible for improved file download performance
                 tableColumnsLimit : 1,
                 counters          : true,
                 depth             : 10,
@@ -1527,8 +1527,8 @@ exports.applications = {
             },
             insertDetails : {
                 expandSections   : ['Basic'],
-                sectionsExcluded : ['Sourcing Summary', 'Compliance', 'Others'],
-                sectionsIncluded : [],
+                sectionsEx       : ['Sourcing Summary', 'Compliance', 'Others'],
+                sectionsIn       : [],
                 sectionsOrder    : ['Basic', 'Technical Details', 'PDM Data'],
                 fieldsExcluded   : ['CLASSIFICATION_STATUS', 'CLASS_DATA', 'ESTIMATED_COST', 'PENDING_PACKAGES'],
                 fieldsIncluded   : [],
@@ -1542,7 +1542,7 @@ exports.applications = {
             },
             insertAttachments : {
                 headerLabel   : 'Files',
-                contentSize   : 'm',
+                contentSize   : 'xs',
                 layout        : 'list',
                 singleToolbar : 'controls',
                 editable      : false,
