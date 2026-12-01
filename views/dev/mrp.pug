@@ -1,0 +1,127 @@
+extends ../framework/layout
+
+block head
+    
+    link(rel='stylesheet', href='/stylesheets/dev/mrp.css')
+    //- link(rel='stylesheet', href='/stylesheets/custom/mrp.css')
+
+    script(src='/javascripts/dev/mrp.js')
+    //- script(src='/javascripts/custom/mrp.js')
+
+block body
+
+    body.surface-level-1.no-details.screen-landing
+
+        #header.dark
+            #header-logo
+            #header-title= title
+            #header-subtitle
+            #header-toolbar
+                #home.button.icon.icon-home
+                #toggle-dashboard.button.with-toggle.toggle-on(title="Toggle Dashboard panel at top on / off") Dashboard Panel
+                select#layout.button.disabled
+                    option(value='left') Viewer Left
+                    option(value='top') Viewer Top
+                    option(value='float') Viewer Floating
+                    option(value='off') Viewer Off
+                #toggle-details.button.with-toggle.toggle-off(title="Toggle Item Details panel on / off") Details Panel
+                #header-avatar
+        
+        #landing.screen.no-header
+
+            .surface-level-1#views.pos-abs-left
+            .surface-level-2#bookmarks.pos-abs-right
+
+        #main.screen
+
+            .surface-level-1#dashboard.pos-abs-top
+                .bars.box-shadow 
+                    .bar#bar-type-empty 
+                        .number#number-type-empty ?
+                        .label No Type
+                    .bar#bar-buy-parts(onclick='filterEBOMByClassName("mbd-buy")') 
+                        .number#number-buy-parts ?
+                        .label Buy Parts
+                    .bar#bar-make-parts(onclick='filterEBOMByClassName("mbd-make,leaf")') 
+                        .number#number-make-parts ?
+                        .label Make Parts
+                    .bar#bar-make-assemblies(onclick='filterEBOMByClassName("mbd-make,node")') 
+                        .number#number-make-assemblies ?
+                        .label Assemblies
+
+                .counters.box-shadow
+                    .main(onclick='filterEBOMByClassName("unreleased")') 
+                        .number#number-unreleased ?
+                        .label Unreleased Items
+                    .sub 
+                        .counter(onclick='filterEBOMByClassName("unreleased")') 
+                            .number#number-unreleased-type ?
+                            .label No Procurement Type
+                        .counter(onclick='filterEBOMByClassName("unreleased-no-supplier")')  
+                            .number#number-unreleased-supplier ?
+                            .label Without Supplier
+                        .counter(onclick='filterEBOMByClassName("unreleased-make")') 
+                            .number#number-unreleased-make ?
+                            .label Default Make Items
+                .counters.box-shadow
+                    .main(onclick='filterEBOMByClassName("long-lead-time")')  
+                        .number#number-llt ?
+                        .label Long Lead Time Items
+                    .sub 
+                        .counter(onclick='filterEBOMByClassName("long-lead-time-top")')  
+                            .number#number-llt-top ?
+                            .label Longest Lead Time
+                        .counter 
+                            .number#number-llt-no-po ?
+                            .label Without Order
+                        .counter(onclick='filterEBOMByClassName("long-lead-time-no-supplier")') 
+                            .number#number-llt-suppliers ?
+                            .label No Standard Supplier
+                .progress.box-shadow
+                    div 
+                        .number#number-po-missing ?
+                        .bar.red
+                        .label Purchase Orders Missing
+                    div 
+                        .number#number-po-submitted ?
+                        .bar.yellow
+                        .label Purchase Orders Submitted
+                    div
+                        .number#number-po-confirmed ?
+                        .bar.yellow
+                        .label Purchase Orders Confirmed
+                    div
+                        .number#number-po-completed ?
+                        .bar.green
+                        .label Purchase Orders Completed
+                .counters.box-shadow
+                    .main 
+                        .number#number-suppliers-all ?
+                        .label Total Suppliers
+                    .sub 
+                        .counter 
+                            .number#number-suppliers-top ?
+                            .label Top Suppliers
+                        .counter 
+                            .number#number-suppliers-due ?
+                            .label Due Confirmations
+            .surface-level-1#viewer.viewer
+            .surface-level-1#tabs.tabs 
+                #tab-ebom
+                #tab-pbom
+                #tab-mbom
+                #tab-pprc 
+                #tab-mprc
+            .surface-level-1#contents
+                .surface-level-1.pos-abs-max#ebom
+                .surface-level-1.pos-abs-max#pbom
+                .surface-level-1.pos-abs-max#mbom
+                .surface-level-1.pos-abs-max#pprc
+                .surface-level-1.pos-abs-max#mprc
+
+
+            .surface-level-2#details.pos-abs-right
+
+            iframe#frame-download(name='frame-download' style="display:none")
+
+            #create.dialog
