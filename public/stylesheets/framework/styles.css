@@ -1627,6 +1627,29 @@ tr.checked > td.content-item-check-box > .icon::before {
     content : '\e834';
 }
 
+
+/* EXPAND */
+.content-item-expand {
+    padding-left : 6px !important;
+    max-width    : 8px;
+    min-width    : 8px;
+    width        : 8px;   
+}
+td.content-item-expand:hover {
+    color : var(--color-blue-500);
+}
+.expanded-contents-cell {
+    background : none !important;
+    padding    : 0px;
+}
+.expanded-contents-container { 
+    margin : 20px 0px 28px 28px; 
+}
+.expanded-contents-container .panel-content { 
+    position : unset; 
+}
+
+
 /* GROUPS */
 .table-group-title {
     cursor : pointer;
@@ -3162,6 +3185,8 @@ and (max-device-width : 1900px)  {
     border-color : var(--color-blue-500) !important;
     color        : var(--color-blue-500);
 }
+.light-theme .button.selected { background : var(--color-surface-level-3) !important; }
+ .blue-theme .button.selected { background : var(--color-accent-tint    ) !important; }
 .button.disabled {
     background   : none !important;
     border-color : var(--color-surface-level-4) !important;

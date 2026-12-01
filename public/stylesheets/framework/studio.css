@@ -213,6 +213,7 @@ body.no-json #json  { right : calc(-1px - var(--width-json) - (2 * var(--border-
     min-width   : 150px;
     width       : 15px;
 }
+:is(.light-theme, .blue-theme) #settings input { background : white; }
 #settings textarea {
     background : var(--color-surface-level-4);
     font-size  : 12px;
