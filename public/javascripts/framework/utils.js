@@ -489,7 +489,7 @@ function insertContextMenuEntries(link) {
 
     let elemCommands = $('<div></div>').addClass('menu-commands').appendTo(elemColumn);
 
-    $('<div></div>').addClass('menu-title').html('Context Actions').prependTo(elemColumn);
+    $('<div></div>').addClass('menu-title').html('Context Utilities').prependTo(elemColumn);
 
     for(let button of dataContextMenu.buttons) {
 
@@ -506,7 +506,7 @@ function insertContextMenuEntries(link) {
     elemColumn.attr('data-wsid' , wsId);
     elemColumn.attr('data-dmsid', (link.split('/')[6]));
 
-    if(elemCommands.children().length > 0) elemColumn.appendTo(elemColumns);
+    if(elemCommands.children().length > 0) elemColumn.prependTo(elemColumns);
 
 }
 function insertContextMenuCommand(elemCommands, command) {
