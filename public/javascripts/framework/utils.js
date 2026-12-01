@@ -503,10 +503,17 @@ function insertContextMenuEntries(link) {
 
     }
 
+    elemColumn.attr('data-link' , link);
     elemColumn.attr('data-wsid' , wsId);
     elemColumn.attr('data-dmsid', (link.split('/')[6]));
 
-    if(elemCommands.children().length > 0) elemColumn.prependTo(elemColumns);
+    if(elemCommands.children().length > 0) {
+
+        insertContextMenuCommand(elemCommands, { url : '', label : 'Open in Fusion Manage' });
+
+        elemColumn.prependTo(elemColumns);
+
+    }
 
 }
 function insertContextMenuCommand(elemCommands, command) {
@@ -541,7 +548,14 @@ function insertContextMenuCommand(elemCommands, command) {
 function clickContxtMenuCommand(elemClicked, openInPopup) {
 
     let elemCommand = elemClicked.closest('.menu-context-action');
+    let elemColumn  = $('#menu-context-actions');
     let url         = elemCommand.attr('data-url');
+
+    if(url === '') {
+        openItemByLink(elemColumn.attr('data-link'), openInPopup);
+        return;
+    }
+
     let location    = document.location.href.split('?');
     let newParams   = (url.indexOf('?') > -1) ? url.split('?')[1].split('&') : [];
     let keepParams  = ['theme'];
@@ -7800,9 +7814,11 @@ function openItemByURN(urn) {
     window.open(url, '_blank');
 
 }
-function openItemByLink(link) {
+function openItemByLink(link, openInPopup) {
 
     if(link === '') return;
+
+    if(typeof openInPopup === 'undefined') openInPopup = true;
     
     let data  = link.split('/');
 
@@ -7811,7 +7827,7 @@ function openItemByLink(link) {
         url += '/items/itemDetails?view=full&tab=details&mode=view&itemId=urn%60adsk,plm%60tenant,workspace,item%60';
         url += tenant.toUpperCase() + ',' + data[4] + ',' + data[6];
 
-    window.open(url, '_blank');
+    window.open(url, (openInPopup) ? '_blank' : '_self');
 
 }
 function openItemByID(wsId, dmsId) {
