@@ -188,7 +188,7 @@ const registry = {
                     'additionalData',
                     'dragable', 'onDragStart', 'onDragEnd',
                     'dropable', 'onDragEnter', 'onDragOver', 'onDragLeave', 'onDrop',
-                    'groupBy', 'groupLayout',
+                    'expandContents', 'expandSettings',
                     'openOnDblClick',
                     'searchReturnFields', 'stateColors',
                     'searchLatestOnly', 'searchReleasedOnly', 'searchWorkingOnly', 'hideWorking'                    
