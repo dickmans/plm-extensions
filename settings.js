@@ -103,6 +103,7 @@ exports.common = {
         lightPreset            : 4,
         conversionAttempts     : 10,
         conversionDelay        : 3000,
+        // boundingBoxMatch       : 'contained',
         standardFeatures       : {
             contextMenu   : false,
             cube          : false,
@@ -122,6 +123,7 @@ exports.common = {
             hide          : true,
             ghosting      : true,
             highlight     : true,
+            boundingBox   : false,
             single        : true,
             fitToView     : true,
             reset         : true,
@@ -1901,6 +1903,7 @@ exports.applications = {
             hide          : true,
             ghosting      : true,
             highlight     : true,
+            boundingBox   : true,
             single        : true,
             fitToView     : true,
             reset         : true,

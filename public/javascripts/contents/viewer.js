@@ -9,6 +9,9 @@ let splitPartNumberBy, splitPartNumberIndexes, splitPartNumberSpacer;
 
 const colorModelSelected    = new THREE.Vector4(0.02, 0.58, 0.84, 0.5);
 const colorModelHighlighted = new THREE.Vector4(0.9, 0.1, 0.1, 0.5);
+const colorModelBoundingBox = new THREE.Vector4(1.0, 0.85, 0.0, 0.8);
+
+const boundingBoxTagSource  = 'boundingBox';
 
 const vectorRange = [ 
     new THREE.Vector4(206/255, 101/255, 101/255, 0.8),
@@ -120,6 +123,10 @@ function initViewer(id, link, viewables, params) {
     viewerInstance.objectTreeCreated  = false;
     viewerInstance.geometryLoaded     = false;
     viewerInstance.instanceDataSet    = false;
+    viewerInstance.boundingBoxMode    = false;
+    viewerInstance.leafBoxes          = null;
+
+    $('#' + id + '-customSelectionToolbar').removeClass('boundingbox-on').addClass('boundingbox-off');
 
     let surfaceLevel = getSurfaceLevel($('#' + id)).split('surface-')[1];
     
@@ -277,11 +284,12 @@ function launchViewer(viewerInstance, params) {
 
             viewerInstance.viewer.panelId = viewerInstance.id;   // required by viewer events to identify the right instance
 
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.TOOLBAR_CREATED_EVENT,       onViewerToolbarCreated   );
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.GEOMETRY_LOADED_EVENT,       onViewerGeometryLoaded   );
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.OBJECT_TREE_CREATED_EVENT,   onViewerObjectTreeCreated);
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.SELECTION_CHANGED_EVENT,     onViewerSelectionChanged );
-            viewerInstance.viewer.addEventListener(Autodesk.Viewing.VIEWER_STATE_RESTORED_EVENT, onViewerStateRestored    );
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.TOOLBAR_CREATED_EVENT,       onViewerToolbarCreated      );
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.GEOMETRY_LOADED_EVENT,       onViewerGeometryLoaded      );
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.OBJECT_TREE_CREATED_EVENT,   onViewerObjectTreeCreated   );
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.SELECTION_CHANGED_EVENT,     onViewerSelectionChanged    );
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.SELECTION_CHANGED_EVENT,     onViewerBoundingBoxSelection);  // separate listener, as applications override onViewerSelectionChanged
+            viewerInstance.viewer.addEventListener(Autodesk.Viewing.VIEWER_STATE_RESTORED_EVENT, onViewerStateRestored       );
 
             if(params.syncViewpoint) {
                 viewerInstance.viewer.addEventListener(Autodesk.Viewing.CAMERA_CHANGE_EVENT , (event) => {
@@ -509,13 +517,14 @@ function setViewerFeatures(viewerInstance) {
 
                 switch(feature) {
                     
-                    case 'hide'      : selectionToolbarFeatures.push(feature); break;
-                    case 'ghosting'  : selectionToolbarFeatures.push(feature); viewerInstance.ghosting  =  true; break;
-                    case 'highlight' : selectionToolbarFeatures.push(feature); viewerInstance.highlight = false; break;
-                    case 'single'    : selectionToolbarFeatures.push(feature); break;
-                    case 'fitToView' : selectionToolbarFeatures.push(feature); break;
-                    case 'reset'     : selectionToolbarFeatures.push(feature); break;
-                    case 'views'     : showViewsToolbar = true;      break;
+                    case 'hide'        : selectionToolbarFeatures.push(feature); break;
+                    case 'ghosting'    : selectionToolbarFeatures.push(feature); viewerInstance.ghosting  =  true; break;
+                    case 'highlight'   : selectionToolbarFeatures.push(feature); viewerInstance.highlight = false; break;
+                    case 'boundingBox' : selectionToolbarFeatures.push(feature); break;
+                    case 'single'      : selectionToolbarFeatures.push(feature); break;
+                    case 'fitToView'   : selectionToolbarFeatures.push(feature); break;
+                    case 'reset'       : selectionToolbarFeatures.push(feature); break;
+                    case 'views'       : showViewsToolbar = true;      break;
 
                 }
 
@@ -1852,12 +1861,13 @@ function addCustomSelectionToolbar(viewerInstance, selectionToolbarFeatures) {
     
     viewerInstance.viewer.toolbar.addControl(selectToolbar);
 
-    if(selectionToolbarFeatures.includes('hide')     ) viewerAddHideSelected    (viewerInstance.id, selectToolbar);
-    if(selectionToolbarFeatures.includes('ghosting') ) viewerAddGhostingToggle  (viewerInstance.id, selectToolbar);
-    if(selectionToolbarFeatures.includes('highlight')) viewerAddHighlightToggle (viewerInstance.id, selectToolbar);
-    if(selectionToolbarFeatures.includes('single')   ) viewerAddFitFirstInstance(selectToolbar);
-    if(selectionToolbarFeatures.includes('fitToView')) viewerAddFitToView       (selectToolbar);
-    if(selectionToolbarFeatures.includes('reset')    ) viewerAddResetButton     (selectToolbar);
+    if(selectionToolbarFeatures.includes('hide')       ) viewerAddHideSelected     (viewerInstance.id, selectToolbar);
+    if(selectionToolbarFeatures.includes('ghosting')   ) viewerAddGhostingToggle   (viewerInstance.id, selectToolbar);
+    if(selectionToolbarFeatures.includes('highlight')  ) viewerAddHighlightToggle  (viewerInstance.id, selectToolbar);
+    if(selectionToolbarFeatures.includes('boundingBox')) viewerAddBoundingBoxToggle(viewerInstance.id, selectToolbar);
+    if(selectionToolbarFeatures.includes('single')     ) viewerAddFitFirstInstance(selectToolbar);
+    if(selectionToolbarFeatures.includes('fitToView')  ) viewerAddFitToView       (selectToolbar);
+    if(selectionToolbarFeatures.includes('reset')      ) viewerAddResetButton     (selectToolbar);
 
 }
 function addCustomControl(toolbar, id, icon, tooltip) {
@@ -2188,6 +2198,227 @@ function toggleSelectionHighlight(viewerInstance, enabled) {
     }
 
 }
+
+
+// Custom Controls : Bounding Box Toggle
+// While enabled, selecting geometry highlights all components within the bounding box of the selection (yellow),
+// ghosts (or hides, if ghosting is disabled in the toolbar) all other components and tags the highlighted components with their part numbers.
+// If nothing is selected when enabled, the next click on a component applies it
+function viewerAddBoundingBoxToggle(id, toolbar) {
+
+    let buttonOff = addCustomControl(toolbar, id + '-button-toggle-boundingbox-off', 'icon-select', 'Enable bounding box mode: Select a component to find all components within its bounding box');
+        buttonOff.addClass('button-toggle-boundingbox-off');
+        buttonOff.onClick = function(event) { 
+            let viewerInstance = getEventViewerInstance(event);
+            $('#' + viewerInstance.id + '-customSelectionToolbar').addClass('boundingbox-on').removeClass('boundingbox-off');
+            viewerToggleBoundingBox(viewerInstance, true);
+        };
+
+    let buttonOn = addCustomControl(toolbar, id + '-button-toggle-boundingbox-on', 'icon-select', 'Disable bounding box mode');
+        buttonOn.addClass('button-toggle-boundingbox-on');
+        buttonOn.onClick = function(event) { 
+            let viewerInstance = getEventViewerInstance(event);
+            $('#' + viewerInstance.id + '-customSelectionToolbar').removeClass('boundingbox-on').addClass('boundingbox-off');
+            viewerToggleBoundingBox(viewerInstance, false);
+        };
+
+    toolbar.addClass('boundingbox-off');
+
+}
+function onViewerBoundingBoxSelection(event) {
+
+    let viewerInstance = getViewerInstance(event.target.panelId);
+
+    if(viewerInstance === null           ) return;
+    if(!viewerInstance.boundingBoxMode   ) return;
+    if( viewerInstance.disableSelectEvent) return;
+
+    // Click on the viewer background: remove the tags, the mode stays enabled for the next click
+    if(!event.dbIdArray || event.dbIdArray.length === 0) {
+        let extensionTags = viewerInstance.viewer.getExtension('PartNumberTags');
+        if(extensionTags) extensionTags.clearTagsBySource(boundingBoxTagSource);
+        return;
+    }
+
+    viewerProcessBoundingBox(viewerInstance, event.dbIdArray);
+
+}
+function viewerToggleBoundingBox(viewerInstance, enabled) {
+
+    let viewer = viewerInstance.viewer;
+
+    viewerInstance.boundingBoxMode = enabled;
+
+    if(enabled) {
+
+        // Process the current selection, if any
+        let selection = viewer.getSelection();
+        if(selection.length > 0) viewerProcessBoundingBox(viewerInstance, selection);
+
+    } else {
+
+        viewerInstance.disableSelectEvent = true;
+
+        let extensionTags = viewer.getExtension('PartNumberTags');
+        if(extensionTags) extensionTags.clearTagsBySource(boundingBoxTagSource);
+
+        viewer.clearThemingColors();
+        viewer.showAll();
+        for(let hiddenInstance of viewerInstance.hiddenInstances) viewer.hide(hiddenInstance.dbId);
+        viewerSetGhosting(viewerInstance, true);
+
+        if(viewerInstance.highlight) toggleSelectionHighlight(viewerInstance, true);
+
+        viewerInstance.disableSelectEvent = false;
+
+    }
+
+}
+function viewerProcessBoundingBox(viewerInstance, selectedDbIds) {
+
+    if(!viewerInstance.instanceDataSet) return;
+
+    let viewer       = viewerInstance.viewer;
+    let model        = viewer.model;
+    let instanceTree = model.getInstanceTree();
+
+    if(!instanceTree) return;
+
+    viewerInstance.disableSelectEvent = true;
+
+    let leafBoxes = viewerGetLeafBoxes(viewerInstance);
+    let selectBox = new THREE.Box3();
+
+    for(let dbId of selectedDbIds) selectBox.union(viewerGetNodeBox(model, dbId));
+
+    if(selectBox.isEmpty()) { viewerInstance.disableSelectEvent = false; return; }
+
+    // Find all components (leafs) which are located in the bounding box of the selection
+    let contained = (common.viewer.boundingBoxMatch === 'contained');
+    let dbIds     = [];
+    let numbers   = {};
+
+    for(let dataInstance of viewerInstance.dataInstances) {
+        let box = leafBoxes.get(dataInstance.dbId);
+        if(typeof box === 'undefined') continue;
+        if(viewerInstance.hiddenInstances.some(hidden => hidden.dbId === dataInstance.dbId)) continue;
+        let match = (contained) ? selectBox.containsBox(box) : selectBox.intersectsBox(box);
+        if(match) {
+            dbIds.push(dataInstance.dbId);
+            if(typeof numbers[dataInstance.partNumber] === 'undefined') numbers[dataInstance.partNumber] = dataInstance.dbId;
+        }
+    }
+
+    // Part number of the component the user selected
+    let selectedPartNumber = viewerGetDbIdPartNumber(viewerInstance, selectedDbIds[0]);
+
+    // Highlight in yellow, ghost everything else
+    viewer.clearSelection();
+    viewer.clearThemingColors();
+    viewer.isolate(dbIds);
+    viewerSetGhosting(viewerInstance, true);   // follows the ghosting toggle if present, otherwise ghosted
+
+    for(let dbId of dbIds) viewer.setThemingColor(dbId, colorModelBoundingBox, null, true);
+
+    // The selected component always stays blue
+    for(let dbId of selectedDbIds) viewer.setThemingColor(dbId, colorModelSelected, null, true);
+
+    viewerInstance.disableSelectEvent = false;
+
+    let partNumbers = Object.keys(numbers);
+
+    if((selectedPartNumber !== null) && (!partNumbers.includes(selectedPartNumber))) partNumbers.push(selectedPartNumber);
+
+    // Insert part number tags, then report the result
+    viewerInsertBoundingBoxTags(viewerInstance, Object.values(numbers)).then(function() {
+        // Tags apply their own colors, so set the selected component to blue again
+        for(let dbId of selectedDbIds) viewer.setThemingColor(dbId, colorModelSelected, null, true);
+        onViewerBoundingBoxDone(viewerInstance, partNumbers, selectedPartNumber);
+    });
+
+}
+function viewerGetNodeBox(model, dbId) {
+
+    let box          = new THREE.Box3();
+    let fragBox      = new THREE.Box3();
+    let fragList     = model.getFragmentList();
+    let instanceTree = model.getInstanceTree();
+
+    instanceTree.enumNodeFragments(dbId, function(fragId) {
+        fragList.getWorldBounds(fragId, fragBox);
+        box.union(fragBox);
+    }, true);
+
+    return box;
+
+}
+function viewerGetLeafBoxes(viewerInstance) {
+
+    // Boxes of the original geometry, cached per viewable
+    if(viewerInstance.leafBoxes !== null) return viewerInstance.leafBoxes;
+
+    let viewer       = viewerInstance.viewer;
+    let model        = viewer.model;
+    let instanceTree = model.getInstanceTree();
+    let leafBoxes    = new Map();
+
+    // Measure the original geometry, even if the user has exploded the model
+    let explodeScale = viewer.getExplodeScale();
+    if(explodeScale > 0) viewer.explode(0);
+
+    for(let dataInstance of viewerInstance.dataInstances) {
+        if(instanceTree.getChildCount(dataInstance.dbId) === 0) {
+            let box = viewerGetNodeBox(model, dataInstance.dbId);
+            if(!box.isEmpty()) leafBoxes.set(dataInstance.dbId, box);
+        }
+    }
+
+    if(explodeScale > 0) viewer.explode(explodeScale);
+
+    viewerInstance.leafBoxes = leafBoxes;
+
+    return leafBoxes;
+
+}
+function viewerGetDbIdPartNumber(viewerInstance, dbId) {
+
+    // Walk up the tree until a node with a part number is found
+    let instanceTree = viewerInstance.viewer.model.getInstanceTree();
+
+    while((dbId !== null) && (typeof dbId !== 'undefined') && (dbId > 0)) {
+        for(let dataInstance of viewerInstance.dataInstances) {
+            if(dataInstance.dbId === dbId) return dataInstance.partNumber;
+        }
+        dbId = instanceTree.getNodeParentId(dbId);
+    }
+
+    return null;
+
+}
+async function viewerInsertBoundingBoxTags(viewerInstance, dbIds) {
+
+    let viewer = viewerInstance.viewer;
+
+    // Loads the extension if not yet done (feature 'tags') 
+    let extensionTags = await viewer.loadExtension('PartNumberTags');
+
+    if(!extensionTags) return;
+
+    extensionTags.clearTagsBySource(boundingBoxTagSource);
+
+    for(let dbId of dbIds) {
+        await extensionTags.insertTagForComponent(viewer.model, dbId, { source : boundingBoxTagSource });
+    }
+
+    // New tags are only positioned by the extension on camera changes, so trigger the layout explicitly
+    extensionTags.layout();
+    requestAnimationFrame(function() { extensionTags.layout(); });
+
+}
+// Callback after bounding box mode updated the viewer. Override in applications.
+// partNumbers : all part numbers in the viewer (within the bounding box), including the selected one
+// selectedPartNumber : part number of the component initially selected by the user
+function onViewerBoundingBoxDone(viewerInstance, partNumbers, selectedPartNumber) {}
 
 
 // Custom Controls : Fit first instance to view
