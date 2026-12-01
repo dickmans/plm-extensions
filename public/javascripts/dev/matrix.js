@@ -49,6 +49,14 @@ $(document).ready(async function() {
             }
         }
 
+        if(links.tree === '') {
+            showStartupError({
+                details : 'There is no requirements structure defined in field <strong>' + profile.context.fieldIdTree + '</strong>.',
+                instructions : 'Create / link a requirements structure first and then click Reload.'
+            });
+            return;
+        }
+
         if((valueColumns.length === 0) && (!profile.usedInContext)) {
             valueColumns = await searchColumnItems(responses[0].data.title);
         } else {
@@ -65,36 +73,56 @@ $(document).ready(async function() {
         }      
 
         enableCreateButton();
-        
-        let paramsTree = profile.panels.insertBOM;
-            paramsTree.id                 = 'tree';
-            paramsTree.multiSelect        = 'true';
-            paramsTree.additionalRequests = additionalRequests;
-            paramsTree.onClickItem        = function(elemClicked) { onClickTreeItem( elemClicked); };
-            paramsTree.afterCompletion    = function(id, data)    { afterTreeCompleteLoading(id, data); };
+
+        const paramsTree = {
+            ...profile.panels.insertBOM,
+            id                 : 'tree',
+            multiSelect        : true,
+            additionalRequests : additionalRequests,
+            onClickItem        : function(elemClicked) { onClickTreeItem( elemClicked); },
+            afterCompletion    : function(id, data)    { afterTreeCompleteLoading(id, data); }
+        };
 
         insertBOM(links.tree, paramsTree);
 
-        paramsDetails    = profile.panels.insertDetails || {};
-        paramsDetails.id = 'details';
+        paramsDetails = {
+            ...profile.panels.insertDetails || {},
+            id                 : 'details',
+        };
 
         insertDetails(links.tree, paramsDetails);
 
-        paramsCreate               = profile.panels.insertCreate || {};
-        paramsCreate.id            = 'create';
-        paramsCreate.getDetails    = true;
-        paramsCreate.afterCreation = function(id, link, data, panelId) { afterCreation(id, link, data, panelId); };
+        paramsCreate = {
+            ...profile.panels.insertCreate || {},
+            id            : 'create',
+            getDetails    : true,
+            afterCreation : function(id, link, data, panelId) { afterCreation(id, link, data, panelId); }
+        };
 
-        paramsSummary = profile.panels.insertItemSummary || {};
-        paramsSummary.id              = 'details';
-        paramsSummary.hideCloseButton = true;
-        paramsSummary.summaryLayout   = 'tabs'
-        paramsSummary.summaryContents = profile.panels.summaryContents || [
-            { type : 'details'     },
-            { type : 'grid'        },
-            { type : 'attachments' },
-            { type : 'images', params    : { id : 'item-section-images' , layout : 'grid', contentSize : 'm' } }
-        ];
+        let fieldIdCreateContext = profile.columns.fieldIds.context || '';
+
+        if(fieldIdCreateContext !== '') {
+            paramsCreate.createFieldValues = [{
+                fieldId      : fieldIdCreateContext,
+                value        : links.context,
+                displayValue : responses[0].data.title
+            }];
+        }
+
+        console.log(paramsCreate);
+
+        paramsSummary = {
+            ...profile.panels.insertItemSummary || {},
+            id              : 'details',
+            hideCloseButton : true,
+            summaryLayout   : 'tabs',
+            summaryContents : profile.panels.summaryContents || [
+                { type : 'details'     },
+                { type : 'grid'        },
+                { type : 'attachments' },
+                { type : 'images', params    : { id : 'item-section-images' , layout : 'grid', contentSize : 'm' } }
+            ]
+        };
 
         paramsGridRow = profile.panels.insertGridRowDetails || {};
         paramsGridRow.id              = 'details';
@@ -148,24 +176,41 @@ function setUIEvents() {
     $('#status-bar').children().click(function() {
         
         let elemClicked = $(this);
-        
-        elemClicked.siblings().removeClass('active');
-        elemClicked.siblings().removeClass('inactive');
-        elemClicked.removeClass('inactive');
-        
-        if(elemClicked.hasClass('active')) {
-            elemClicked.removeClass('active');
+        let wasSelected = elemClicked.hasClass('selected');
+
+        elemClicked.toggleClass('selected');
+        elemClicked.siblings().removeClass('selected');
+
+        if(wasSelected) {
             $('.content-item').show();
         } else {
             $('.content-item').hide();
-            elemClicked.siblings().addClass('inactive');
+            // elemClicked.siblings().addClass('inactive');
             let className = elemClicked.attr('data-class-name');
             $('.content-item.' + className).each(function() {
                 $(this).show();
                 treeUnhideParents($(this));
             });
-            elemClicked.addClass('active');
+            // elemClicked.addClass('active');
         }
+        
+        // elemClicked.siblings().removeClass('active').removeClass('selected');
+        // elemClicked.siblings().removeClass('inactive');
+        // elemClicked.removeClass('inactive').addClass('selected')
+        
+        // if(elemClicked.hasClass('active')) {
+        //     elemClicked.removeClass('active');
+        //     $('.content-item').show();
+        // } else {
+        //     $('.content-item').hide();
+        //     elemClicked.siblings().addClass('inactive');
+        //     let className = elemClicked.attr('data-class-name');
+        //     $('.content-item.' + className).each(function() {
+        //         $(this).show();
+        //         treeUnhideParents($(this));
+        //     });
+        //     elemClicked.addClass('active');
+        // }
         
     });
 
@@ -388,7 +433,6 @@ function sortAndInsertMatrixColumns(data) {
 
     for(let column of data.dataAdditional) {
         requests.push($.get('/plm/grid', { link : column.params.link }));
-
     }
 
     if(profile.columns.fieldIds.sort != null) {
@@ -902,6 +946,7 @@ function updateStatusIndicators() {
 
     }); 
 
+    statusBarCounters.success += statusBarCounters.partial;
 
     // Update Status Bar Elements
     updateStatusBarElement(statusBarCounters, 'failure');

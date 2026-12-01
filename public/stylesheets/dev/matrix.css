@@ -1,20 +1,23 @@
 :root {
 
-    --border-h : 24px;
-    --border-v : 18px;
+    --border-h : 18px;
+    --border-v : 12px;
 
     --height-status-bar    : 32px;
-    --border-status-bar    : 10px;
+    --border-status-bar    : 6px;
     --height-create-dialog : 600px;
     --width-details        : 600px;
 
     --color-status-success : var(--color-status-green);
     --color-status-failure : var(--color-status-red);
     --color-status-pending : var(--color-status-yellow);
-    /* --color-status-missing : var(--color-blue-800); */
-    --color-status-missing : #2e3440;
+    --color-status-missing : var(--color-gray-500);
+    /* --color-status-missing : #2e3440; */
 
 }
+
+
+.tree-first-col { max-width : unset !important; }
 
 
 
@@ -24,7 +27,7 @@
     border-width : var(--border-v) var(--border-h) 0px;
     top    : 0px;
     right  : calc(var(--width-details ) + (2 * var(--border-h)));
-    bottom : calc(var(--height-status-bar ) + calc(2 * var(--border-status-bar)) + (0 * var(--border-v)));
+    bottom : calc(var(--height-status-bar ) + calc(1 * var(--border-status-bar)) + (2 * var(--border-v)));
     left   : 0px;
 }
 #details { 
@@ -33,8 +36,8 @@
 }
 #status-bar { 
     border-width : 0px var(--border-h) calc(var(--border-status-bar) / 2); 
-    gap    : 10px;
     height : calc(var(--height-status-bar) + var(--border-status-bar)); 
+    bottom : var(--border-v );
     right  : calc(var(--width-details ) + (2 * var(--border-h)));
 }
 #tree-table { width : unset; }
@@ -283,36 +286,40 @@ body.edit-mode .matrix-cell:hover .button.matrix-cell-action {
 /* ----------------------------------------------------------------------------- */
 #status-bar {
     display : flex;
+    gap     : 4px;
 }
 #status-bar > div {
-    border-top  : var(--border-status-bar) solid transparent;
-    cursor      : pointer;
-    display     : flex;
-    flex-grow   : 1;
-    font-size   : 12px;
-    gap         : 8px;
-    height      : var(--height-status-bar);
-    min-height  : var(--height-status-bar);
-    line-height : var(--height-status-bar);
-    text-align  : center;
-    transition  : all 0.25s ease;
+    background    : var(--color-surface-level-4);
+    border-bottom : var(--border-status-bar) solid transparent;
+    cursor        : pointer;
+    display       : flex;
+    flex-grow     : 1;
+    font-size     : 12px;
+    gap           : 10px;
+    height        : var(--height-status-bar);
+    min-height    : var(--height-status-bar);
+    line-height   : var(--height-status-bar);
+    text-align    : center;
+    transition    : all 0.25s ease;
     justify-content : center;
 }
 #status-bar > div > * {
     cursor : pointer;
 }
 .status-bar-counter { font-weight : 800; }
-#status-bar > div:hover,
-#status-bar > div.inactive:hover {
-    opacity : 0.65
-}
-#status-bar > div.inactive {
-    opacity : 0.2;
+#status-bar > div:hover {
+    background : var(--color-surface-level-5);
 }
 #status-bar-failure { border-color : var(--color-status-failure) !important; }
 #status-bar-missing { border-color : var(--color-status-missing) !important; }
 #status-bar-pending { border-color : var(--color-status-pending) !important; }
 #status-bar-success { border-color : var(--color-status-success) !important; }
+
+#status-bar > .selected,
+#status-bar > .selected:hover {
+    background : var(--color-blue-500);
+    color      : white;
+}
 
 
 
