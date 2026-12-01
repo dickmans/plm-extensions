@@ -2058,10 +2058,12 @@ function updateHiddenInstancesList(viewerInstance) {
 
             $('<div></div>').appendTo(elemHiddenInstanceLabel)
                 .addClass('hidden-instance-number')
+                .addClass('nowrap')
                 .html(instance.partNumber);
 
             $('<div></div>').appendTo(elemHiddenInstanceLabel)
                 .addClass('hidden-instance-name')
+                .addClass('nowrap')                
                 .html(instance.name);
 
             $('<div></div>').appendTo(elemHiddenInstance)
