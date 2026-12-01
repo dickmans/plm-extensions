@@ -1630,6 +1630,7 @@ tr.checked > td.content-item-check-box > .icon::before {
 /* GROUPS */
 .table-group-title {
     cursor : pointer;
+    white-space : nowrap;
 }
 .table-group-title:hover {
     color : var(--color-blue-500)
@@ -2879,6 +2880,12 @@ and (max-device-width : 1900px)  {
 .item-markups-list > .markup.selected {
     border-color : var(--color-blue-500);
 }
+.item.no-sub-title > .item-header > .item-title > .item-descriptor {
+    font-size   : 18px;
+    font-weight : 700;
+    height      : 34px;
+    line-height : 34px;
+}
 .item.no-sub-title > .item-header > .item-title > .item-subtitle {
     display : none;
 }
@@ -3149,6 +3156,11 @@ and (max-device-width : 1900px)  {
     padding         : 6px 16px;
     text-align      : center;
     white-space     : nowrap;
+}
+.button.selected {
+    background   : var(--color-blue-900) !important;
+    border-color : var(--color-blue-500) !important;
+    color        : var(--color-blue-500);
 }
 .button.disabled {
     background   : none !important;

@@ -152,7 +152,7 @@ body.dark-theme  #guiviewer3d-toolbar  .customSelectionToolbar.hide-selected  .b
 .hidden-instances-list {
     display         : flex;
     flex-direction  : column;
-    gap             : 2px;
+    gap             : 1px;
     margin          : auto;
     max-height      : 168px;
     overflow-y      : auto;
