@@ -6536,11 +6536,7 @@ function addTileActions(params, elemTile) {
 
     host = (urlParameters.host || '').toLowerCase();
 
-    if(host !== 'inventor') {
-        if(host !== 'vault') {
-            return;
-        }
-    }
+    if(!isValidHost()) return;
 
     let elemActions = $('<div></div>').appendTo(elemTile).addClass('tile-actions');
 
@@ -6874,11 +6870,7 @@ function addTableActions(item, elemRow, panelSettings) {
 
     host = (urlParameters.host || '').toLowerCase();
 
-    if(host !== 'inventor') {
-        if(host !== 'vault') {
-            return;
-        }
-    }
+    if(!isValidHost()) return;
 
     let elemColumn  = $(elemRow).find('.content-column-descriptor');
 

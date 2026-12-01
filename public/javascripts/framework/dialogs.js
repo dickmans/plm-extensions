@@ -11,7 +11,9 @@ function showConfirmationDialog({
     onCancel  = function() {}
 } = {}) {
 
-    const elemParent = $('#' + idParent);
+    let elemParent = $('#' + idParent);
+    
+    if(elemParent.length === 0) elemParent = $('body');
 
     let elemOverlay = $('<div></div>').appendTo('body')
         .addClass('confirmation-dialog-overlay')

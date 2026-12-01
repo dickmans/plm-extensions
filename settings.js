@@ -2665,7 +2665,12 @@ exports.applications = {
             inventor : {
                 openComponent : true,
                 addComponent  : true,
-            }
+            },
+
+            solidworks : {
+                openComponent : true,
+                addComponent  : true
+            }            
 
         },
 

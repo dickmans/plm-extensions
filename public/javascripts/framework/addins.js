@@ -2,7 +2,27 @@ let isolate          = false;
 let isAddin          = false;
 let sendAddinMessage = true;
 let messagesAddin    = [];
+const VALID_HOSTS    = [ 'vault', 'inventor', 'solidworks' ];
 
+
+// The CAD hosts (Inventor, SolidWorks) get the open / place actions and the selection messages; Vault gets its own set.
+function isCadHost() {
+    return typeof host === 'string' && ['inventor', 'solidworks'].includes(host.toLowerCase());
+}
+function isValidHost() {
+
+    if(typeof host !== 'string') return false;
+
+    return VALID_HOSTS.includes(host.toLowerCase());
+
+}
+function getHostName() {
+    switch(typeof host === 'string' ? host.toLowerCase() : '') {
+        case 'inventor'  : return 'Inventor';
+        case 'solidworks': return 'SolidWorks';
+        default          : return 'the CAD application';
+    }
+}
 
 
 // Register listener for CAD/PDM events
@@ -22,7 +42,7 @@ function setAddinEvents() {
             window.chrome.webview.addEventListener('message', arg => { 
 
                 console.log('---------------------------------------------------');
-                console.log('Received message from Inventor');
+                console.log('Received message from ' + getHostName());
                 console.log(arg);              
 
                 let message = arg.data.split(';');
@@ -49,6 +69,15 @@ function setAddinEvents() {
 
                     case 'activeDocument': 
                         console.log(' activeDocument = ' + number);
+                        break;
+
+                    case 'getActiveDocument':
+                    case 'getSelectedPartNumbers':
+                        completeAddinRequest(message);
+                        break;
+
+                    case 'selectionBusy':
+                        setSelectionBusy(number === '1');
                         break;
 
                     case 'plm-item': 
@@ -118,7 +147,7 @@ function genAddinTileActions(elemTile) {
     switch(elemTile.attr('data-type')) {
 
         case 'vault-folder': 
-            if(host === 'inventor') {
+            if(isCadHost()) {
                 genAddinTileAction(elemActions, 'gotoVaultFolder', 'icon-folder', 'Navigate to folder in Vault'); 
             } else {
                 genAddinTileAction(elemActions, 'gotoVaultFolder', 'icon-folder', 'Navigate to folder in Vault'); 
@@ -127,7 +156,7 @@ function genAddinTileActions(elemTile) {
 
         case 'vault-file': 
         case 'vault-item': 
-            if(host === 'inventor') {
+            if(isCadHost()) {
                 // genAddinTileAction(elemActions, 'gotoVaultFile', 'icon-goto-folder', 'Go To Folder'); 
                 // genAddinTileAction(elemActions, 'gotoVaultItem', 'icon-vault-item' , 'Go To Item'); 
                 genAddinTileAction(elemActions, 'openComponent', 'icon-folder-open', 'Open Component'); 
@@ -141,7 +170,7 @@ function genAddinTileActions(elemTile) {
             break;
 
         case 'vault-eco':
-            if(host === 'inventor') {    
+            if(isCadHost()) {    
             } else {
                 genAddinTileAction(elemActions, 'gotoVaultECO', 'icon-select', 'Navigate to ECO in Vault');
             }
@@ -156,7 +185,7 @@ function genAddinTileActions(elemTile) {
 }
 function genAddinPLMItemTileActions(elemActions) {
 
-    if(host === 'inventor') {   
+    if(isCadHost()) {   
         // genAddinTileAction(elemActions, 'gotoVaultFile', 'icon-goto-folder', 'Go To Folder'); 
         // genAddinTileAction(elemActions, 'gotoVaultItem', 'icon-vault-item' , 'Go To Item'); 
         genAddinTileAction(elemActions, 'openComponent', 'icon-folder-open', 'Open Component');  
@@ -285,12 +314,117 @@ function genAddinPLMBOMActions(id) {
 }
 
 
+// Request/reply by message: sends '<command>:<requestId>[;<parameters>]' to the add-in and resolves with the payload of
+// the reply '<command>;<requestId>;<code>;<payload>'. Resolves with null if the add-in reports an error code, is not
+// present or does not reply within the timeout.
+const addinRequests       = {};
+const addinRequestTimeout = 15000;
+let   addinRequestCounter = 0;
+
+function sendAddinRequest(command, parameters) {
+
+    return new Promise(function(resolve) {
+
+        if(typeof chrome === 'undefined' || typeof chrome.webview === 'undefined') {
+            resolve(null);
+            return;
+        }
+
+        let requestId = Date.now() + '' + (addinRequestCounter++);
+
+        addinRequests[requestId] = {
+            resolve : resolve,
+            timer   : setTimeout(function() {
+                console.log(' ' + command + ' : no reply from the add-in');
+                delete addinRequests[requestId];
+                resolve(null);
+            }, addinRequestTimeout)
+        };
+
+        chrome.webview.postMessage(command + ':' + requestId + (isBlank(parameters) ? '' : ';' + parameters));
+
+    });
+
+}
+
 // Get current active document to be added to BOM
-async function getActiveDocument() {
+// Resolves with the part number of the active assembly or part, or null (300 no document, 310 not an assembly or
+// part, 100 no part number)
+function getActiveDocument(context) {
 
     console.log('GetActiveDocument START');
-    
-    chrome.webview.postMessage("getActiveDocument");
+
+    return sendAddinRequest('getActiveDocument', context);
+
+}
+
+// Get the part numbers of the components selected in the CAD application
+// Resolves with an array (empty if nothing is selected), or null (300 no document, 310 not an assembly or part)
+function getSelectedPartNumbers() {
+
+    console.log('GetSelectedPartNumbers START');
+
+    return sendAddinRequest('getSelectedPartNumbers').then(function(payload) {
+
+        if(payload === null) return null;
+
+        try {
+            let partNumbers = JSON.parse(payload);
+            return Array.isArray(partNumbers) ? partNumbers : null;
+        } catch(error) {
+            console.log(' could not read the selected part numbers', payload);
+            return null;
+        }
+
+    });
+
+}
+// The add-in looks up the item of a selected component in Vault before it pushes the selection ('selectionBusy:1',
+// then the push, then 'selectionBusy:0'). A page lists the ids of the panels that show the selection in
+// addinSelectionPanels; they show their rolling dots meanwhile.
+let addinSelectionPanels = [];
+
+function setSelectionBusy(busy) {
+
+    for(let id of addinSelectionPanels) {
+
+        let elemProcessing = $('#' + id + '-processing');
+
+        if(elemProcessing.length === 0) continue;
+
+        if(busy) {
+            // Only the dots shown for the selection are hidden again, not those of a panel that is loading
+            if(elemProcessing.is(':hidden')) { elemProcessing.show().attr('data-selection-busy', 'true'); }
+        } else if(elemProcessing.attr('data-selection-busy') === 'true') {
+            elemProcessing.hide().removeAttr('data-selection-busy');
+        }
+
+    }
+
+}
+// Complete the request that belongs to a reply of the add-in: [action, requestId, code, payload]
+function completeAddinRequest(message) {
+
+    let request = addinRequests[message[1]];
+
+    if(typeof request === 'undefined') return;
+
+    clearTimeout(request.timer);
+    delete addinRequests[message[1]];
+
+    let code = message[2];
+
+    if(code === '0') {
+        request.resolve(message.slice(3).join(';'));
+    } else {
+        console.log(' request failed with code ' + code);
+        request.resolve(null);
+    }
+
+}
+function showNoActiveDocumentError() {
+
+    showErrorMessage('Could not read from ' + getHostName(), 'Open an assembly or part in ' + getHostName() + ', make sure you are logged in to Vault, then try again.');
 
 }
 // async function getActiveDocument(context) {

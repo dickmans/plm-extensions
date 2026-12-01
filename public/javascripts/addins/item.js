@@ -30,7 +30,7 @@ function setUIEvents() {}
 // Add button to BOM toolbar for isolation of selected item
 function insertBOMDone() {
 
-    if(host.toLowerCase() === 'inventor') {
+    if(isCadHost()) {
 
         let elemToolbar = $('#item-bom-controls');
 
@@ -52,7 +52,7 @@ function insertBOMDone() {
 // Upon item selection in BOM, select / isolate components in Inventor
 function selectBOMItem(elemClicked) {
 
-    if(host.toLowerCase() === 'inventor') {
+    if(isCadHost()) {
 
         let isolate = $('#item-bom-isolate-toggle').hasClass('main');
 
@@ -67,7 +67,7 @@ function selectBOMItem(elemClicked) {
 // Highlight item based on CAD/PDM selection
 function selectComponent(number) {
 
-    $('#item-tabs').children().eq(2).click();
+    $('#item-tabs').children('[data-content-id="item-bom"]').click();
     bomDisplayItemByPartNumber(number, true, true);
 
 }
