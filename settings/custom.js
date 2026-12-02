@@ -54,7 +54,8 @@ exports.common = {
         equipments             : 280,
         equipmentServices      : 284,
         serialNumbers          : 277,
-        serializedItems        : 282
+        serializedItems        : 282,
+
 
     },
 
@@ -117,7 +118,6 @@ exports.applications = {
         //     insertSearch    : {},
         //     insertBookmarks : {},
         //     insertBOM       : {},
-        //     insertDetails   : {},
         //     insertDetails   : {},
         // },
         // viewerFeatures  : {

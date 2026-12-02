@@ -6117,11 +6117,21 @@ function treeSetItemChanged(elemItem) {
     return elemChangeIndicator;
 
 }
-function treeResetItemsChanged(id) {
+function treeSetItemUnchanged(elemItem) {
+
+    if(elemItem       === null) return;
+    if(elemItem.length ===   0) return;
+
+    elemItem.find('.tree-change-indicator').remove();
+    elemItem.removeClass('new');
+    elemItem.removeClass('changed');
+    elemItem.find('.changed').removeClass('changed');
+
+}
+function treeSetAllItemsUnchanged(id) {
 
     $('#' + id).find('.changed').each(function() {
-        $(this).removeClass('changed');
-        $(this).find('.tree-change-indicator').remove();
+        treeSetItemUnchanged($(this));
     });
 
 }
@@ -7230,10 +7240,22 @@ function onDragStart(e) {
     $('.dragged'   ).removeClass('dragged'   );
     $('.drag-hover').removeClass('drag-hover');
 
-    $(e.target).addClass('dragged');
+    const elemDragged = $(e.target);
+
+    elemDragged.addClass('dragged');
+
+    if(elemDragged.hasClass('node')) {
+        if(!elemDragged.hasClass('collapsed')) {
+            elemDragged.find('.tree-nav').first().click();
+        }
+    }
 
 }
-function onDragEnd  (e) {}
+function onDragEnd  (e) {
+
+    $('.drag-hover').removeClass('drag-hover'); 
+
+}
 function onDragEnter(e) {
 
     e.preventDefault();
@@ -7247,13 +7269,68 @@ function onDragOver (e) {
     e.preventDefault();
     e.stopPropagation();
 
+    const elemTarget = $(e.target).closest('.content-item');
+
+    elemTarget.addClass('drag-hover');
+
 }
 function onDragLeave(e) { 
 
     $('.drag-hover').removeClass('drag-hover'); 
 
 }
-function onDrop(e) {}
+function onDrop(e) {
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const elemTarget  = $(e.target).closest('.content-item');
+    const elemDragged = $('.dragged').first().closest('.content-item');
+    const isTreeItem  = elemTarget.hasClass('tree-item');
+
+    if(isTreeItem) {
+
+        const id          = elemTarget.closest('.panel-top').attr('id');
+        const isTreeNode  = elemTarget.hasClass('node');
+        const levelTarget = (isTreeNode) ? Number(elemTarget.attr('data-level')) + 1 : elemTarget.attr('data-level');
+        const levelBase   = elemDragged.attr('data-level');
+        const levelDiff   = levelTarget - levelBase;
+        const prevParent  = treeGetItemParent(elemDragged);
+        
+        let listFamily = treeGetItemChildren(elemDragged);
+        let elemParent = $(e.target).closest('.tree-item');
+
+        listFamily.unshift(elemDragged);
+
+        for(let elemFamily of listFamily) {
+
+            const levelNew = Number(elemFamily.attr('data-level')) + levelDiff;
+
+            elemFamily.attr('data-level', levelNew);
+            elemFamily.insertAfter(elemParent);
+
+            if(prevParent !== null) treeToggleItemNodeClass(prevParent);
+
+            treeSetItemLevelClass(elemFamily, levelNew);
+
+            elemParent = elemFamily;
+
+        }
+    
+        treeUpdateNumbersAndLevels(id);
+        if(isTreeNode) {
+            treeSetItemChanged(elemTarget);
+        } else {
+            let newParent = treeGetItemParent(elemTarget);
+            if(newParent !== null) treeSetItemChanged(newParent);
+        }
+
+    }
+
+    $('.dragged'   ).removeClass('dragged'   );
+    $('.drag-hover').removeClass('drag-hover');
+
+}
 
 
 
@@ -7435,77 +7512,149 @@ function resetSaveActions() {
     }
 
 }
-function showSaveDialog(id) {
+function setSaveActions(id) {
 
-    if(isBlank(id)) id = 'dialog-save';
+    const isTree      = $('#' + id).hasClass('tree');
+    const saveActions = settings[id].saveActions;
 
-    let elemDialog = $('#' + id);
+    let index = 1;
+
+    for(let key of Object.keys(saveActions)) {
+        $('.' + saveActions[key].className).removeClass(saveActions[key].className);
+        saveActions[key].index = index++;
+        saveActions[key].count = 0;
+    }    
+
+    if(isTree) {
+
+        $('#' + id + ' .content-item').each(function() {
+
+            const elemItem      = $(this);
+            const link          = elemItem.attr('data-link');
+            const linkPLMParent = elemItem.attr('data-parent');
+            const number        = elemItem.attr('data-number');
+            const position      = elemItem.attr('data-position');
+            // const elemTitle     = elemItem.find('.content-item-title');
+            const elemParent    = treeGetItemParent(elemItem);
+            const linkDOMParent = (elemParent !== null) ? elemParent.attr('data-link') : settings[id].link;
+
+            console.log('--');
+            
+            if(elemItem.hasClass('deleted')) {
+
+                if(link === '') {
+                    const id = $(this).attr('data-id');
+                    $('.id-' + id).remove();
+                } else elemItem.addClass(saveActions.remove.className);
+
+            } else {
+
+                // if(elemTitle.val() === '') { 
+                    // elemTitle.addClass('missing');
+                // }
+
+                if(link === '') {
+
+                    elemItem.addClass(saveActions.create.className);
+                    elemItem.addClass(saveActions.link.className);
+
+                } else {
+                    if(elemItem.find('.changed').length > 0) {
+                        elemItem.addClass(saveActions.edit.className);
+                    }
+                    if(elemItem.attr('data-edgeid') === '') {
+                        console.log('-1');
+                        elemItem.addClass(saveActions.link.className);
+                    } else if(isBlank(linkPLMParent)) {
+                        console.log('-2');
+                        elemItem.addClass(saveActions.link.className);
+                    } else if(linkPLMParent !== linkDOMParent) {
+                        console.log('-3');
+                        elemItem.addClass(saveActions.link.className);
+                    } else if(number !== position) {
+                        console.log('-4');
+                        elemItem.addClass(saveActions.link.className);
+                    }
+                }
+
+            }
+
+        });   
+
+    }
+
+}
+function showSaveDialog(saveActions) {
+
+    let elemDialog = $('#dialog-saving');
 
     if(elemDialog.length === 0) {
 
         elemDialog = $('<div></div>').appendTo($('body'))
             .addClass('dialog')
-            .attr('id', id);
+            .attr('id', 'dialog-saving');
 
-        $('<div></div>').appendTo(elemDialog)
-            .addClass('dialog-header')    
-            .html('Saving Changes');
+    }
 
-        let elemContent = $('<div></div>').appendTo(elemDialog)
-            .addClass('dialog-content');
+    elemDialog.html('');
 
-        let elemFooter = $('<div></div>').appendTo(elemDialog)
-            .addClass('dialog-footer');
+    $('<div></div>').appendTo(elemDialog)
+        .addClass('dialog-header')    
+        .html('Saving Changes');
 
-        $('<div></div>').appendTo(elemFooter)
-            .addClass('button')
-            .addClass('default')
-            // .addClass('disabled')
-            .addClass('confirm-save')
-            .css('float', 'unset')
-            .css('margin', 'auto')
-            .css('width', '50%')
-            .attr('id', 'confirm-save')
-            .html('Close')
-            .click(function() {
-                if($(this).hasClass('disabled')) return;
-                else {
-                    $('#overlay').hide();
-                    $(this).closest('.dialog').hide();
-                }
-            });
+    let elemContent = $('<div></div>').appendTo(elemDialog)
+        .addClass('dialog-content');
 
-        for(let key of Object.keys(saveActions)) {     
-            
-            let saveAction = saveActions[key];
+    let elemFooter = $('<div></div>').appendTo(elemDialog)
+        .addClass('dialog-footer');
 
-            let elemStep = $('<div></div>').appendTo(elemContent)
-                .addClass('step')
-                .attr('id', 'step-1' + saveAction.index);
+    $('<div></div>').appendTo(elemFooter)
+        .addClass('button')
+        .addClass('default')
+        // .addClass('disabled')
+        .addClass('confirm-save')
+        .css('float', 'unset')
+        .css('margin', 'auto')
+        .css('width', '50%')
+        .attr('id', 'confirm-save')
+        .html('Close')
+        .click(function() {
+            if($(this).hasClass('disabled')) return;
+            else {
+                $('#overlay').hide();
+                $(this).closest('.dialog').hide();
+            }
+        });
 
-            $('<div></div>').appendTo(elemStep)
-                .addClass('step-label')
-                .attr('id', 'step-label-' + saveAction.index)
-                .html(saveAction.label);
+    for(let key of Object.keys(saveActions)) {     
+        
+        let saveAction = saveActions[key];
 
-            let elemStepProgress = $('<div></div>').appendTo(elemStep)
-                .addClass('step-progress');
-            
-            $('<div></div>').appendTo(elemStepProgress)
-                .addClass('step-bar')
-                .attr('id', 'step-bar-' + saveAction.index)
-            
-            $('<div></div>').appendTo(elemStep)
-                .addClass('step-counter')
-                .attr('id', 'step-counter-' + saveAction.index);
+        let elemStep = $('<div></div>').appendTo(elemContent)
+            .addClass('step')
+            .attr('id', 'step-1' + saveAction.index);
 
-        }
+        $('<div></div>').appendTo(elemStep)
+            .addClass('step-label')
+            .attr('id', 'step-label-' + saveAction.index)
+            .html(saveAction.label);
+
+        let elemStepProgress = $('<div></div>').appendTo(elemStep)
+            .addClass('step-progress');
+        
+        $('<div></div>').appendTo(elemStepProgress)
+            .addClass('step-bar')
+            .attr('id', 'step-bar-' + saveAction.index)
+        
+        $('<div></div>').appendTo(elemStep)
+            .addClass('step-counter')
+            .attr('id', 'step-counter-' + saveAction.index);
 
     }
 
     $('.step-bar').addClass('transition-stopper')
     $('.step-bar').css('width', '0%');
-    $('#overlay').show();
+    // $('#overlay').show();
     elemDialog.find('.confirm-save').addClass('disabled').removeClass('default');
     elemDialog.find('.in-work').removeClass('in-work');
     $('#step-1').addClass('in-work');
@@ -7578,11 +7727,9 @@ function storeNewBOMEdgeId(action, elements, responses) {
     }
 
 }
-function endSaveProcessing(id) {
+function endSaveProcessing() {
 
-    if(isBlank(id)) id = 'dialog-save';
-
-    let elemDialog = $('#' + id);
+    let elemDialog = $('#dialog-saving');
 
     elemDialog.find('.confirm-save').removeClass('disabled').addClass('default');
     elemDialog.find('.in-work').removeClass('in-work');    
@@ -8385,13 +8532,34 @@ function getClassificationData(data) {
 
 
 // Functions to handle BOM configuration data
-function getBOMViewDefinition(data, bomViewName, wsConfig) {
+function getBOMViewDefinition(data, bomViewName, wsConfig, returnFirst) {
+
+    returnFirst = returnFirst || false;
+
+    wsConfig.bomViewId     = '';
+    wsConfig.bomViewFields = [];    
+
+    if((bomViewName == null) || (bomViewName ==='')) {
+        if(data.length > 0) {
+            wsConfig.bomViewId     = data[0].id;
+            wsConfig.bomViewFields = data[0].fields; 
+            return;         
+        }
+    }
 
     for(let bomView of data) {
         if(bomView.name == bomViewName) {
             wsConfig.bomViewId     = bomView.id;
             wsConfig.bomViewFields = bomView.fields;
-            break;
+            return;
+        }
+    }
+
+    if(returnFirst) {
+        if(data.length > 0) {
+            console.log('aasdf');
+            wsConfig.bomViewId     = data[0].id;
+            wsConfig.bomViewFields = data[0].fields;
         }
     }
 
@@ -8738,6 +8906,23 @@ function getBOMRollUpValues(bom, rollUps, nodeId, edge) {
     }
 
     return result;
+
+}
+
+
+// Process bomPartsList structure
+function getBOMPartsListItem({id = '', bomPartsList = [], link = '', root = ''}) {
+
+    if(bomPartsList.length === 0) {
+        if(id !== '') bomPartsList = settings[id].bomPartsList;
+    }
+
+    for(let bomPart of bomPartsList) {
+        if((link !== '') && (bomPart.link === link)) return bomPart;
+        if((root !== '') && (bomPart.root === root)) return bomPart;
+    }
+
+    return {};
 
 }
 
@@ -9121,6 +9306,59 @@ function addDerivedFieldsToPayload(payload, sections, dataDerivedFields) {
             addFieldToPayload(payload, sections, null, fieldId, field.value);
         }
     }
+
+}
+
+
+// Add derived field values to params.fields
+async function addDerivedFieldsValuesToPayload(payloadFields, workspaceId, workspaceFields, links) {
+
+    /*  EXAMPLE
+        await addDerivedFieldsValuesToPayload(params.fields, workspaceId, responses[1].data, {
+            'EQUIPMENT' : links.context
+        });
+    */
+
+    let requests = [];
+    let pivots   = [];
+
+    for(const field of workspaceFields) {
+
+        if(field.hasOwnProperty('derivedFieldSource')) {
+
+            const fieldIdPivot = field.derivedFieldSource.__self__.split('/').pop();
+
+            if(!pivots.includes(links[fieldIdPivot])) {
+
+                pivots.push(links[fieldIdPivot]);
+
+                requests.push($.get('/plm/derived', {
+                    wsId    : workspaceId,        // Workspace to reveive the derived fields
+                    fieldId : fieldIdPivot,       // FieldId containing linked item 
+                    link    : links[fieldIdPivot] // API link of linked item
+                }));            
+
+            }
+
+        }
+
+    }    
+
+    const results =  await Promise.all(requests);
+
+    for(const result of results) {
+        for(const section of result.data.sections) {
+            for(const field of section.fields) {
+                payloadFields.push({
+                    fieldId   : field.__self__.split('/').pop(),
+                    fieldSelf : field.__self_,
+                    value     : field.value,
+                });
+            }
+        }
+    }
+
+    return results;
 
 }
 

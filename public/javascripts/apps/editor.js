@@ -2470,7 +2470,7 @@ function saveChanges() {
     }    
 
     createRootItem(function() {
-        showSaveDialog();
+        showSaveDialog(saveActions);
         createNewItems(saveActions.create);
     });
 
@@ -2698,7 +2698,7 @@ function editBOMLinks(action) {
     if(pending.length === 0) {        
         
         endSaveProcessing();
-        treeResetItemsChanged('tree');
+        treeSetAllItemsUnchanged('tree');
         updateAfterTemplateProcessing();
         $('*').removeClass('pending-reuse');
         $('.editor-item.changed').removeClass('changed');

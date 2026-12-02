@@ -1262,7 +1262,7 @@ function saveChanges() {
 
     });
 
-    showSaveDialog();
+    showSaveDialog(saveActions);
     createNewItems(saveActions.create);
 
 }

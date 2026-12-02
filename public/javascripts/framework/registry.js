@@ -2414,12 +2414,30 @@ const registry = {
                 default     : false,
                 type        : 'boolean'
             },
+            fieldsLocked : {
+                title       : 'Fields Locked',
+                description : 'Set list of fields/columns to be shown read-only',
+                default     : '',
+                type        : 'array'
+            },              
             multiSelect : {
                 title       : 'Multi Select',
                 description : 'Allows users to select multiple items in the panel and adds select-all/none toolbar buttons',
-                default     : false,
+                default     : true,
                 type        : 'boolean'
             },            
+            parentSelectsChildren : {
+                title       : 'Parent Selects Children',
+                description : 'Determines if de-/selection of a node should also de-/select the children of next or all levels',
+                default     : 'No',
+                type        : 'select',
+                list        : ['No', 'Next Level', 'All Levels']
+            sorting : {
+                title       : 'Sorting',
+                description : 'Enables dynamic sorting and View Options panel',
+                default     : false,
+                type        : 'boolean'
+            },
             expandContents : {
                 title       : 'Expand Contents',
                 description : "When defined, users can expand additional contents of content items",

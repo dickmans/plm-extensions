@@ -2214,6 +2214,7 @@ function insertField(settings, elemParent, field, data, picklistsData, bookmarks
     settings.readonly = (field.editability === 'NEVER') || (field.formulaField) || (field.type.title === 'Image') || false;
 
     if(settings.readonly) editable = false;
+    if(   field.readonly) editable = false;
 
     setFieldDataAndClasses(elemParent, field, settings.editable);
 
@@ -2642,7 +2643,7 @@ function getFieldValueFromResponseData(fieldId, data) {
 function setFieldDataAndClasses(elem, field, editable) {
 
     let fieldId  = field.fieldId || field.urn.split('.').pop();
-    let readonly = (field.editability === 'NEVER') || (field.formulaField) || false;
+    let readonly = (field.editability === 'NEVER') || field.formulaField || field.readonly || false;
 
     elem.attr('data-id'     , fieldId);
     elem.attr('data-link'   , field.__self__);
