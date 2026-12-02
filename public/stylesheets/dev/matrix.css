@@ -51,7 +51,12 @@ th.tree-first-col {
 .no-details #status-bar { right : 0px; }
 .no-details #details { right : calc(-1px - var(--width-details) - (2 * var(--border-h))); }
 
+.details-maximized #tree,
+.details-maximized #status-bar { right : 75%; }
+.details-maximized #details { width : calc(75% - (2 * var(--border-h))); }
+.details-maximized #tree-controls { display : none; }
 
+ 
 
 /* TABLE BUTTONS */
 /* ----------------------------------------------------------------------------- */
@@ -59,8 +64,6 @@ th.tree-first-col {
 #tree-deselect-all  { order :  -8; }
 #tree-select-all    { order :  -6; }
 #tree-search-input  { min-width : 64px; }
-th .button.active       { background : var(--color-yellow-500); }
-th .button.active:hover { background : var(--color-yellow-700); }
 table .button.icon {
     font-size   : 16px;
     line-height : 20px;

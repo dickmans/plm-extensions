@@ -1,4 +1,4 @@
-let profile          = null;
+let profile          = {};
 let links            = { columns : [] };
 let treePartsList    = [];
 let paramsDetails    = {};
@@ -16,6 +16,7 @@ $(document).ready(async function() {
     setUIEvents();
     setProfileDefaults();
     setApplicationLabels();
+    insertDetailsPanelToggle({});
 
     links.context = urlParameters.link;
 
@@ -30,24 +31,36 @@ $(document).ready(async function() {
 
         $('#header-subtitle').html(responses[0].data.title);
 
-        links.tree               = getSectionFieldValue(responses[0].data.sections, profile.context.fieldIdTree, '', 'link');
-        wsConfig.contextSections = responses[1].data;
-        
+        let valuePicklist      = [];
+        let valueContextTitle  = responses[0].data.title;
         let additionalRequests = [];
-        let valueColumns       = getSectionFieldValue(responses[0].data.sections, profile.context.fieldIdColumns, []);
 
-        for(let field of responses[2].data) {
-            let fieldId = field.__self__.split('/').pop();
-            if(fieldId == profile.context.fieldIdColumns) {
-                wsConfig.workspaceId  = field.picklistFieldDefinition.split('/')[4];
-                profile.usedInContext = true;
-                if(hasPermission(responses[3].data, 'edit_items')) {
-                    if(!responses[0].data.itemLocked) {
-                        wsConfig.updatePicklist = true;
+        if(profile.hasOwnProperty('context')) {
+
+            links.tree    = getSectionFieldValue(responses[0].data.sections, profile.context.fieldIdTree, '', 'link');
+            valuePicklist = getSectionFieldValue(responses[0].data.sections, profile.context.fieldIdColumns, []);
+
+            for(let field of responses[2].data) {
+                let fieldId = field.__self__.split('/').pop();
+                if(fieldId == profile.context.fieldIdColumns) {
+                    wsConfig.workspaceId  = field.picklistFieldDefinition.split('/')[4];
+                    profile.usedInContext = true;
+                    if(hasPermission(responses[3].data, 'edit_items')) {
+                        if(!responses[0].data.itemLocked) {
+                            wsConfig.updatePicklist = true;
+                        }
                     }
                 }
             }
+
+
+        } else {
+            links.tree = links.context;
+            valueContextTitle  = getSectionFieldValue(responses[0].data.sections, profile.columns.search.fieldIdTree, '', 'title');
         }
+
+        wsConfig.contextSections = responses[1].data;
+        
 
         if(links.tree === '') {
             showStartupError({
@@ -57,17 +70,17 @@ $(document).ready(async function() {
             return;
         }
 
-        if((valueColumns.length === 0) && (!profile.usedInContext)) {
-            valueColumns = await searchColumnItems(responses[0].data.title);
+        if((valuePicklist.length === 0) && (!profile.usedInContext)) {
+            valuePicklist = await searchColumnItems(valueContextTitle);
         } else {
-            for(let valueColumn of valueColumns) {
-                valueColumn.dmsId = String(valueColumn.link.split('/')[6]).padStart(20, '0');
+            for(let value of valuePicklist) {
+                value.dmsId = String(value.link.split('/')[6]).padStart(20, '0');
             }
         }
 
-        sortArray(valueColumns, 'dmsId', 'integer', profile.columns.sortDirection);
+        sortArray(valuePicklist, 'dmsId', 'integer', profile.columns.sortDirection);
 
-        for(let value of valueColumns) {
+        for(let value of valuePicklist) {
             links.columns.push(value.link);
             additionalRequests.push($.get('/plm/details', { link : value.link }));
         }      
@@ -118,7 +131,7 @@ $(document).ready(async function() {
             summaryLayout   : 'tabs',
             summaryContents : profile.panels.summaryContents || [
                 { type : 'details'     },
-                { type : 'grid'        },
+                { type : 'grid', params : { filtering : true, grouping : true, sorting : true, charts : true }       },
                 { type : 'attachments' },
                 { type : 'images', params    : { id : 'item-section-images' , layout : 'grid', contentSize : 'm' } }
             ]
@@ -165,53 +178,18 @@ async function searchColumnItems(descriptor) {
 function setUIEvents() { 
 
     $('#create-button').click(function() {
-        insertCreate(null, [ wsConfig.workspaceId ], paramsCreate);
-    });
 
-    $('#toggle-details').click(function() {
-        $(this).toggleClass('toggle-on').toggleClass('toggle-off');
-        $('body').toggleClass('no-details');
+        let countSelected = $('#tree-tbody').find('.content-item.leaf.checked').length;
+
+        if(countSelected > 0) paramsCreate.footerMessage = countSelected + ' selected item' + ((countSelected > 1) ? 's' : '') + ' will get connected right after creation'
+        else paramsCreate.footerMessage = '';
+
+        insertCreate(null, [ wsConfig.workspaceId ], paramsCreate);
+
     });
 
     $('#status-bar').children().click(function() {
-        
-        let elemClicked = $(this);
-        let wasSelected = elemClicked.hasClass('selected');
-
-        elemClicked.toggleClass('selected');
-        elemClicked.siblings().removeClass('selected');
-
-        if(wasSelected) {
-            $('.content-item').show();
-        } else {
-            $('.content-item').hide();
-            // elemClicked.siblings().addClass('inactive');
-            let className = elemClicked.attr('data-class-name');
-            $('.content-item.' + className).each(function() {
-                $(this).show();
-                treeUnhideParents($(this));
-            });
-            // elemClicked.addClass('active');
-        }
-        
-        // elemClicked.siblings().removeClass('active').removeClass('selected');
-        // elemClicked.siblings().removeClass('inactive');
-        // elemClicked.removeClass('inactive').addClass('selected')
-        
-        // if(elemClicked.hasClass('active')) {
-        //     elemClicked.removeClass('active');
-        //     $('.content-item').show();
-        // } else {
-        //     $('.content-item').hide();
-        //     elemClicked.siblings().addClass('inactive');
-        //     let className = elemClicked.attr('data-class-name');
-        //     $('.content-item.' + className).each(function() {
-        //         $(this).show();
-        //         treeUnhideParents($(this));
-        //     });
-        //     elemClicked.addClass('active');
-        // }
-        
+        clickStatusBarButton($(this));
     });
 
 }
@@ -266,9 +244,16 @@ function afterTreeCompleteLoading(id, data) {
     setStatusBar();
     insertEditModeToggle();
     insertColumnToggles();
+    insertFilterBySelection();
     insertLatestColumn();
     insertSeparatorColumn();
     sortAndInsertMatrixColumns(data);
+
+    $('#tree-table').on('animationend', 'th.new, td.new', function (e) {
+        if (e.originalEvent.animationName === 'new-column-highlight') {
+            $(this).removeClass('new');
+        }
+    });    
 
 }
 function setStatusBar() {
@@ -327,6 +312,22 @@ function insertColumnToggles() {
         .click(function() {
             $('.matrix-column').addClass('min');
         });        
+
+}
+function insertFilterBySelection() {
+
+    const elemControls = $('#tree-controls');
+
+    $('<div></div>').prependTo(elemControls)
+        .attr('id', 'tree-filtery-by-selection')
+        .attr('title', 'Filter by selection')
+        .addClass('button')
+        .addClass('icon')
+        .addClass('icon-filter-selected')
+        .addClass('multi-select-action')
+        .click(function() {
+            clickFilterBySelection();
+        });
 
 }
 function insertLatestColumn() {
@@ -473,7 +474,7 @@ function sortAndInsertMatrixColumns(data) {
 
 
 // Insert Matrix Columns with Header Actions
-function insertMatrixColumn({ link, sections = [], status = '',  locked = false, grid = [], first = false }) {
+function insertMatrixColumn({ link, sections = [], status = '',  locked = false, grid = [], first = false, highlight = false }) {
 
     let index     = $('th.matrix-column').length;
     let elemTHead = $('#tree-thead').children().first();
@@ -492,6 +493,7 @@ function insertMatrixColumn({ link, sections = [], status = '',  locked = false,
 
     } else elemHead.appendTo(elemTHead);
 
+    if(highlight) elemHead.addClass('new');
 
     let elemContent = $('<div></div>').appendTo(elemHead).addClass('matrix-head');
     let elemLabels  = $('<div></div>').appendTo(elemContent).addClass('matrix-head-labels');
@@ -529,7 +531,7 @@ function insertMatrixColumn({ link, sections = [], status = '',  locked = false,
         .click(function(e) { clickMatrixColumnFilter(e, $(this)); });
 
     $('#tree-tbody').find('.content-item').each(function() {
-        insertMatrixColumnCell($(this), index, grid, locked, first);
+        insertMatrixColumnCell($(this), index, grid, locked, first, highlight);
     });
 
 }
@@ -560,15 +562,15 @@ function clickMatrixColumnFilter(e, elemClicked, mode) {
     e.preventDefault();
     e.stopPropagation();
 
-    const elemHead  = elemClicked.closest('th');
-    const index     = elemHead.data('index');
-    const wasActive = elemClicked.hasClass('active');
+    const elemHead = elemClicked.closest('th');
+    const index    = elemHead.data('index');
+    const selected = elemClicked.hasClass('selected');
 
-    $('.matrix-filter-rows').removeClass('active');
+    $('.matrix-filter-rows').removeClass('selected');
 
-    if(!wasActive) {
+    if(!selected) {
 
-        elemClicked.addClass('active');
+        elemClicked.addClass('selected');
         
         $('.matrix-column').addClass('min');
         $('.matrix-column-' + index).removeClass('min');
@@ -598,7 +600,7 @@ function clickMatrixColumnFilter(e, elemClicked, mode) {
 
 
 // While inserting Matrix Columns insert matching cells per tree row
-function insertMatrixColumnCell(elemRow, index, grid, locked, first) {
+function insertMatrixColumnCell(elemRow, index, grid, locked, first, highlight) {
 
     let linkTree = elemRow.attr('data-link');
     let isNode   = elemRow.hasClass('node');
@@ -622,6 +624,8 @@ function insertMatrixColumnCell(elemRow, index, grid, locked, first) {
     } else {
         elemCell.appendTo(elemRow);
     }
+
+    if(highlight) elemCell.addClass('new');
 
 
     if(isNode) {
@@ -681,10 +685,12 @@ function clickMatrixColumnCell(e, elemClicked) {
     e.stopPropagation();
 
     let link = elemClicked.attr('data-link-grid-row');
-    
+
     if(link == null) return;
 
-    insertGridRowDetails(link, paramsGridRow);
+    // insertGridRowDetails(link, paramsGridRow);
+
+    if(detailsPanelUpdateRequired(link, true)) insertGridRowDetails(link, paramsGridRow);
 
 }
 function clickMatrixColumnCellButton(e, elemButton, action) {
@@ -767,7 +773,7 @@ function setMatrixColumnCellStatusClass(elemCell, label) {
         case profile.statusDefinition.pending.value: columnStatus = profile.statusDefinition.pending; break;
         case profile.statusDefinition.failure.value: columnStatus = profile.statusDefinition.failure; break;
         case profile.statusDefinition.success.value: columnStatus = profile.statusDefinition.success; break;
-        case profile.statusDefinition.partial.value: columnStatus = profile.statusDefinition.partial; break;
+        case profile.statusDefinition.partial.value: columnStatus = profile.statusDefinition.success; break;
 
     }
 
@@ -797,6 +803,8 @@ function setMatrixColumnCellStatusClass(elemCell, label) {
 // Update table after creation of new item
 function afterCreation(id, link, data, panelId) {
 
+    $('#overlay').show();
+
     let listSelected = $('.content-item.leaf.selected');
     let requests     = [];
 
@@ -815,43 +823,62 @@ function afterCreation(id, link, data, panelId) {
     }
 
     listSelected.each(function() {
-
-        let elemSelected = $(this);
-
-        let params       = {
-            link : link,
-            data : [
-                { fieldId : profile.columns.grid.fieldIdLink, value : { link : elemSelected.attr('data-link') } },
-            ]
-        }
-
-        if(profile.columns.grid.hasOwnProperty('defaults')) {
-            for(let defaultValue of profile.columns.grid.defaults) {
-                params.data.push(defaultValue);
-            }
-        }        
-
-        requests.push($.post('/plm/add-grid-row', params));
-
+        requests.push($.get('/plm/details', { link : $(this).attr('data-link')}));
     });
 
     Promise.all(requests).then(function(responses) {
 
-        $.get('/plm/grid', { link : link }, function(response) {
+        for(let response of responses) {
 
-            insertMatrixColumn({
-                link     : link,
-                sections : data.sections,
-                subtitle : (data.currentState.title || ''),
-                grid     : response.data,
-                first    : (profile.columns.sortDirection.toLowerCase() === 'descending')
+            let params = {
+                link : link,
+                data : [
+                    { fieldId : profile.columns.grid.fieldIdLink, value : { link : response.params.link } },
+                ]
+            }
+
+            // Set defined default values for new grid entries
+            if(profile.columns.grid.hasOwnProperty('defaults')) {
+                for(let defaultValue of profile.columns.grid.defaults) {
+                    params.data.push(defaultValue);
+                }
+            }   
+
+            // Copy data from BOM data to defined grid fields
+            if(profile.columns.grid.hasOwnProperty('fieldMapping')) {
+                for(let fieldMapping of profile.columns.grid.fieldMapping) {
+                    params.data.push({
+                        fieldId : fieldMapping.grid,
+                        value : getSectionFieldValue(response.data.sections, fieldMapping.source, '')
+                    })
+                }
+            }            
+
+            requests.push($.post('/plm/add-grid-row', params));
+
+        }
+
+        Promise.all(requests).then(function(responses) {
+
+            $.get('/plm/grid', { link : link }, function(response) {
+
+                insertMatrixColumn({
+                    link      : link,
+                    sections  : data.sections,
+                    subtitle  : (data.currentState.title || ''),
+                    grid      : response.data,
+                    first     : (profile.columns.sortDirection.toLowerCase() === 'descending'),
+                    highlight : true
+                });
+
+                updateStatusIndicators();
+
+                $('#overlay').hide();
+
             });
 
-            updateStatusIndicators();
 
         });
-
-
     });
 
 }
@@ -1004,5 +1031,123 @@ function updateStatusBarElement(statusBarCounters, id) {
     elemCounter.html(statusBarCounters[id]);
 
     if(statusBarCounters[id] === 0) elemBar.addClass('hidden'); else elemBar.removeClass('hidden');
+
+}
+
+
+// Filter for selected requirements and related validations
+function clickFilterBySelection() {
+
+    let elemButton = $('#tree-filtery-by-selection');
+        elemButton.toggleClass('selected');
+
+    filterMatrixByContentItemClass(elemButton.hasClass('selected'), '.leaf.checked', false);
+
+}
+function clickStatusBarButton(elemClicked) {
+
+    let wasSelected = elemClicked.hasClass('selected');
+
+    elemClicked.toggleClass('selected');
+    elemClicked.siblings().removeClass('selected');
+
+    filterMatrixByContentItemClass(wasSelected, $(this).attr('data-class-name'), true);
+
+    if(wasSelected) {
+    
+        // Reset view to show all columns and rows
+        $('.content-item').show();
+        $('.matrix-column').show();
+    
+    } else {
+
+        // Filter matching rows and columns
+        $('.content-item').hide();
+        
+        let listLinks = [];
+        let listIndex = [];
+        let className = elemClicked.attr('data-class-name');
+        
+        $('.content-item.' + className).each(function() {
+            $(this).show();
+            let elemLatest = $(this).find('.matrix-column-latest');
+            if(elemLatest.length > 0) {
+                let linkColumn = elemLatest.attr('data-link') || '';
+                if(linkColumn !== '') {
+                    if(!listLinks.includes(linkColumn)) listLinks.push(linkColumn);
+                }
+            }
+            treeUnhideParents($(this));
+        });
+
+        $('.matrix-column').hide();
+
+        $('th.matrix-column').each(function() {
+
+            let link = $(this).attr('data-link');
+
+            if(listLinks.includes(link)) {
+                listIndex.push($(this).index());
+            }
+
+        });
+
+        for(let index of listIndex) {
+            $('#tree-thead-row').children().eq(index).show();
+            $('#tree-tbody').children().each(function() {
+                $(this).children().eq(index).show();
+            });
+
+        }
+
+    }
+    
+}
+function filterMatrixByContentItemClass(enabled, classFilter, unhideParents) {
+
+    if(!enabled) {
+
+        // Reset view to show all columns and rows
+        $('.content-item').show();
+        $('.matrix-column').show();
+
+    } else {
+
+        // Filter matching rows and columns
+        $('.content-item').hide();
+        
+        let listLinks = [];
+        let listIndex = [];
+        
+        $('.content-item' + classFilter).each(function() {
+            $(this).show();
+            let elemLatest = $(this).find('.matrix-column-latest');
+            if(elemLatest.length > 0) {
+                let linkColumn = elemLatest.attr('data-link') || '';
+                if(linkColumn !== '') {
+                    if(!listLinks.includes(linkColumn)) listLinks.push(linkColumn);
+                }
+            }
+            if(unhideParents) treeUnhideParents($(this));
+        });
+
+        $('.matrix-column').hide();
+
+        $('th.matrix-column').each(function() {
+            let link = $(this).attr('data-link');
+            if(listLinks.includes(link)) {
+                listIndex.push($(this).index());
+            }
+        });
+
+        for(let index of listIndex) {
+            $('#tree-thead-row').children().eq(index).show();
+            $('#tree-tbody').children().each(function() {
+                $(this).children().eq(index).show();
+            });
+        }
+
+    };
+
 
 }

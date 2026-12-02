@@ -981,6 +981,7 @@ exports.applications = {
                     placeholder       : 'Find Requirement',
                     bomViewName       : 'Validation Planning',
                     fieldsIn          : ['Descriptor', 'Revision'],
+                    parentSelectsChildren : 'All Levels',
                     contentSize       : 'xs',
                     multiSelect       : true,
                     openSelectedInPLM : true,
@@ -992,6 +993,7 @@ exports.applications = {
                     headerLabel    : 'descriptor',
                     expandSections : ['Basic'],
                     bookmark       : true,
+                    openInPLM      : true,
                     toggles        : true,
                 },
                 insertItemSummary    : { // Details panel display of matrix column element
@@ -1010,6 +1012,8 @@ exports.applications = {
                 insertCreate         : { // Create dialog invoked from header toolbar
                     headerLabel  : 'New Requirement Validation',
                     sectionsIn   : ['Summary'],
+                    fieldsEx     : [ 'REPETITION', 'FINAL_RESULT' ],
+                    cancelButton : true,
                     hideSections : true
                 }
             }
@@ -1098,7 +1102,7 @@ exports.applications = {
                 }
             }
         },
-        'specification-requirements' : {
+        'requirement' : {
             labels : {
                 applicationTitle : 'Requirements Validation Dashboard',
                 buttonCreateNew : {
@@ -1107,18 +1111,20 @@ exports.applications = {
                 },
                 latestColumnTitle : 'Latest Result'
             },
-            context : {
-                fieldIdTree    : 'TOP_LEVEL_REQUIREMENT',            // This single picklist field is used to determine the root element of the tree
-                fieldIdColumns : '', // This multi  picklist field is used to determine the items driving the columns
-            },
+            // context : {   // Disabled as started from tree root element
+            //     fieldIdTree    : 'TOP_LEVEL_REQUIREMENT',            // This single picklist field is used to determine the root element of the tree
+            //     fieldIdColumns : '', // This multi  picklist field is used to determine the items driving the columns
+            // },
             columns : {
                 fieldIds : {
                     title    : 'ID',
-                    subtitle : 'TARGET_DATE_2',
+                    context  : 'REQUIREMENT_SPECIFICATION',
+                    subtitle : 'TITLE',
                     sort     : 'TARGET_DATE_2'
                 },
                 search : { // Define a search defining the columns if context.fieldIdColumns should not be used
                     workspaceId       : 144,
+                    fieldIdTree       : 'REQUIREMENT_SPECIFICATION',
                     fieldIdContext    : 'REQUIREMENT_SPECIFICATION',
                     additionalFilters : []
                 },
@@ -1163,10 +1169,11 @@ exports.applications = {
                     toggles        : true,
                 },
                 insertItemSummary    : { // Details panel display of matrix column element
-                    bookmark     : true,
-                    hideSubtitle : true,
-                    openInPLM    : true,
-                    reload       : true,    
+                    bookmark         : true,
+                    hideSubtitle     : true,
+                    maximizeMinimize : true,
+                    openInPLM        : true,
+                    reload           : true,    
                 },
                 insertGridRowDetails : { // Details panel display of matrix cell element ( = grid row)
                     headerLabel : 'descriptor',
@@ -1177,7 +1184,9 @@ exports.applications = {
                 },
                 insertCreate         : { // Create dialog invoked from header toolbar
                     headerLabel  : 'New Requirement Validation',
-                    sectionsIn   : ['Summary'],
+                    sectionsIn   : [ 'Summary' ],
+                    fieldsEx     : [ 'REPETITION', 'FINAL_RESULT' ],
+                    cancelButton : true,
                     hideSections : true
                 }
             }
