@@ -52,6 +52,15 @@ block body
                         canvas#chart-storage-mini
                     .card-action Click for details and cleanup utilities  
 
+                .card.hover#card-bomcache
+                    .card-counter#bomcache-roots ?
+                    .card-counter-text Top Level Items 
+                        br
+                        |in BOM Cache
+                    .button#bomcache-action-agent.bomcache-action.disabled --
+                    .card-info#bomcache-info
+                    .card-action Click for details
+
                 .card#card-uptime
                     .card-counter#server-uptime ?
                     .card-counter-text Server Uptime
@@ -72,13 +81,13 @@ block body
 
                 .card#card-cache
                     .card-counter#cache-size ?
-                    .card-counter-text Total Cache Size
+                    .card-counter-text Total API Response Cache Size
                     .card-chart
                         canvas#chart-cache-mini
                     .card-toolbar 
-                        .button#action-clear-caches Clear All Caches Now
+                        .button#action-clear-caches Clear all cached API responses
                         #cache-status.card-toolbar-status
-                
+
                 .card#view-files
                     .card-header View Server Files
                     .card-body
@@ -134,6 +143,24 @@ block body
                     .button#settings-editor-save.default Save &amp; Restart
                     .button#mon-detail-cancel.close-dialog Cancel
                     #settings-editor-status
+
+            .dialog#bomcache-dialog
+                .dialog-header
+                    .dialog-title#bomcache-dialog-header BOM Cache
+                    .dialog-close.icon.icon-close.button.close-dialog
+                .dialog-content#bomcache-dialog-content.no-scrollbar
+                    #bomcache-actions
+                        .button.hidden.bomcache-action.bomcache-enabled(data-action='refresh', title='Reads all BOMs again and replaces the cached data once done. The previous data remains available meanwhile.') Refresh
+                        .button.hidden.bomcache-action.bomcache-enabled(data-action='rebuild', title='Removes all cached data and builds it again. The cache is empty until the new data is available.') Rebuild
+                        .button.hidden.bomcache-action.bomcache-enabled(data-action='clear'  , title='Removes all cached data') Clear
+                        .button.hidden.bomcache-action.bomcache-disabled(data-action='delete', title='Deletes the cache file') Rebuild
+                    #bomcache-tags
+                    #bomcache-details
+                        #bomcache-stats
+                        #bomcache-params
+                .dialog-footer
+                    .button.default.close-dialog Close
+                    .button#bomcache-dialog-refresh.with-icon.icon-refresh Reload
 
             .dialog#storage-dialog
                 .dialog-header

@@ -96,6 +96,32 @@ exports.ssaPrivateKey = '';       // Reference : '-----BEGIN RSA PRIVATE KEY----
 
 
 // ---------------------------------------------------------------------------------------------------------------------------
+//  ENVIRONMENT VARIABLES
+// ---------------------------------------------------------------------------------------------------------------------------
+//  When running the server in the cloud, changing this file might be a challenge
+//  This is why you can also provide all these settings by using the environment variables listed below.
+//  Environment variables have higher priority, matching environment variable values overwrite the value defined in this file
+//   - TENANT              ( overrides exports.tenant            )
+//   - CLIENT_ID           ( overrides exports.clientId          )
+//   - REDIRECT_URI        ( overrides exports.redirectUri       )
+//   - SETTINGS            ( overrides exports.settings          )
+//   - DEFAULT_THEME       ( overrides exports.defaultTheme      )
+//   - ENABLE_CACHE        ( overrides exports.enableCache       )
+//   - DEBUG_MODE          ( overrides exports.debugMode         )
+//   - FUSION_CONNECTED    ( overrides exports.fusionConnected   )
+//   - ADMIN_CLIENT_ID     ( overrides exports.adminClientId     )
+//   - ADMIN_CLIENT_SECRET ( overrides exports.adminClientSecret )
+//   - VAULT_GATEWAY       ( overrides exports.vaultGateway      )
+//   - VAULT_NAME          ( overrides exports.vaultName         )
+//   - VAULT_VIEWER        ( overrides exports.vaultViewer       )
+//   - MONITORING_SECRET   ( overrides exports.monitoringSecret  )
+//   - SSA_ACCOUNT_ID      ( overrides exports.ssaAccountId      )
+//   - SSA_KEY_ID          ( overrides exports.ssaKeyId          )
+//   - SSA_PRIVATE_KEY     ( overrides exports.ssaPrivateKey     )
+// ---------------------------------------------------------------------------------------------------------------------------
+
+
+// ---------------------------------------------------------------------------------------------------------------------------
 //  OPTIONAL BOM CACHE SETTINGS
 // ---------------------------------------------------------------------------------------------------------------------------
 //  The BOM cache stores the multi level BOMs of your top level items (i.e. end products) in a local SQLite database file and
@@ -164,29 +190,3 @@ exports.bomCache = {
     concurrency    : 3,
     maxRoots       : 0
 };
-
-
-// ---------------------------------------------------------------------------------------------------------------------------
-//  ENVIRONMENT VARIABLES
-// ---------------------------------------------------------------------------------------------------------------------------
-//  When running the server in the cloud, changing this file might be a challenge
-//  This is why you can also provide all these settings by using the environment variables listed below.
-//  Environment variables have higher priority, matching environment variable values overwrite the value defined in this file
-//   - TENANT              ( overrides exports.tenant            )
-//   - CLIENT_ID           ( overrides exports.clientId          )
-//   - REDIRECT_URI        ( overrides exports.redirectUri       )
-//   - SETTINGS            ( overrides exports.settings          )
-//   - DEFAULT_THEME       ( overrides exports.defaultTheme      )
-//   - ENABLE_CACHE        ( overrides exports.enableCache       )
-//   - DEBUG_MODE          ( overrides exports.debugMode         )
-//   - FUSION_CONNECTED    ( overrides exports.fusionConnected   )
-//   - ADMIN_CLIENT_ID     ( overrides exports.adminClientId     )
-//   - ADMIN_CLIENT_SECRET ( overrides exports.adminClientSecret )
-//   - VAULT_GATEWAY       ( overrides exports.vaultGateway      )
-//   - VAULT_NAME          ( overrides exports.vaultName         )
-//   - VAULT_VIEWER        ( overrides exports.vaultViewer       )
-//   - MONITORING_SECRET   ( overrides exports.monitoringSecret  )
-//   - SSA_ACCOUNT_ID      ( overrides exports.ssaAccountId      )
-//   - SSA_KEY_ID          ( overrides exports.ssaKeyId          )
-//   - SSA_PRIVATE_KEY     ( overrides exports.ssaPrivateKey     )
-// ---------------------------------------------------------------------------------------------------------------------------

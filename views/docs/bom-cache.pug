@@ -1,0 +1,230 @@
+extends ../framework/layout
+
+block head
+
+    link(rel='stylesheet', href='/stylesheets/docs/monitoring.css')
+    link(rel='stylesheet', href='/stylesheets/docs/bom-cache.css')
+
+block body
+
+    - var settings = [ ['enabled', 'false', 'Activates the BOM cache and its refresh agent.'], ['refreshTimes', "['02:00']", "Times of the day (server time, HH:MM) the cache is refreshed, i.e. ['02:00', '13:00']. The former setting refreshTime (a single time) is still accepted."], ['refreshOnStart', 'true', 'Refreshes the cache about 5 seconds after server start if it is empty, older than 24 hours or if the settings defining its contents changed.'], ['fileName', "''", 'Name of the cache file in /storage/bom-cache. Blank uses bom-cache-<tenant>.db.'], ['workspaceId', '-', 'Required. ID of the workspace containing the items found by the search, i.e. 57 for Items and BOMs.'], ['runAs', "''", 'User (login ID) to create the cache for. Blank uses the Secure Service Account (SSA).'], ['filter', '[]', 'Conditions selecting the items to cache (see Selecting the Items). Without any condition, all items of the workspace are cached.'], ['filterLogic', "'AND'", "'AND' or 'OR', defines how the filter conditions are combined."], ['fieldIdItem', "''", 'Optional field ID referencing another item. If provided, the BOM is taken from the referenced item instead of the found item.'], ['latestOnly / releasedOnly / workingOnly', 'false', 'Restrict the search to the latest released versions, to released versions or to working versions. If all three are false, all revisions of the found items are cached.'], ['bomViewName', "''", 'Name of the BOM view used to expand the BOMs. The view must contain the columns Number and Quantity. Blank uses the default view.'], ['bomFields', '[]', 'IDs of BOM view columns whose values are stored with each BOM line.'], ['detailsFields', '[]', 'IDs of fields stored as details of the found item (and of the referenced item). If empty, all fields having a value are stored.'], ['revisionBias', "'release'", "Revision of the components used in the expansion: 'release', 'working', 'changeOrder' or 'allChangeOrder'."], ['depth', '20', 'Maximum number of BOM levels to expand.'], ['concurrency', '3', 'Number of items read in parallel.'], ['fieldIdCacheDate', "''", 'Optional date field. The agent stores the date of the last cache update of an item in this field and uses it to find out which items have to be read again.'], ['filterSkipUpdate', '[]', "Conditions excluding found items from updates, as list of field IDs and values, i.e. [{ field : 'SKIP_CACHE_UPDATE', value : 'true' }]."], ['filterSkipLogic', "'OR'", "'OR' skips an item if any condition matches, 'AND' only if all conditions match."], ['expirationDays', '0', 'Cached BOMs older than this number of days are read again even if the item was not modified. 0 disables the expiration. Only used together with fieldIdCacheDate.'], ['maxRoots', '0', 'Limits the number of found items, 0 for no limit. Use a low number for tests.'] ]
+
+    - var nodes = [ ['dmsId', 'ID of the item'], ['wsId', 'ID of the item\'s workspace'], ['link', '/api/v3/workspaces/{wsId}/items/{dmsId}'], ['descriptor', 'Descriptor of the item, i.e. 01-0678 - DOOR ASSEMBLY [REV:A]'], ['partNumber', 'Number of the item (column Number of the BOM view)'], ['number', 'Line number of the item in the BOM of its parent (null for the root node)'], ['relationshipId', 'ID of the BOM relationship (null for the root node)'], ['level', 'Level in the BOM, the root node is level 0'], ['quantity', 'Quantity of the BOM line (relative to its parent)'], ['totalQuantity', 'Quantity multiplied by the quantities of all parents'], ['parentDmsId', 'ID of the parent item (null for the root node)'], ['parents', 'IDs of all parents, starting with the root of the BOM'], ['path', 'Numbers of all parents and the node itself separated by |'], ['hasChildren', 'true if the item has components (getBOM only)'], ['details', 'Values of the BOM fields defined in setting bomFields as { fieldId : value }, null if a line has no value'] ]
+
+    body.surface-level-1
+        .content
+            .title.surface-level-2 BOM Cache
+            p Reading the BOMs of hundreds of products from PLM takes too long to answer where-used questions on demand. The BOM cache solves this: an agent running inside the server reads the BOMs of the items of interest in the background, stores a compact copy and keeps it up to date. Applications such as the impact analysis retrieve BOM and where-used information from this cache instead of the PLM database, which makes the answers available within milliseconds.
+
+            h1 Overview
+            ul
+                li The cache is one file per tenant, stored in folder
+                    strong /bom-cache
+                    | in the main folder of the server. It is a SQLite database managed by the server, no additional software or database needs to be installed.
+                li It requires Node.js 22.13 or later (the built-in module node:sqlite). With older versions the server still starts, only the cache is unavailable.
+                li The agent starts with the server and refreshes the cache at the times defined in your environment file. Administrators can also start refreshes manually and manage the cache in the
+                    strong Server Monitoring
+                    | utility.
+                li One cache is shared by all users. Access permissions are not evaluated when reading it, the cache contains what the account used for its creation is allowed to see.
+                li The cache is not a copy of the PLM data. It only stores what is needed to expand BOMs top down and to find where items are used bottom up (see What is stored).
+
+            h1 Requirements
+            h2 Authentication of the agent
+            p The agent has no user session and authenticates with one of the following options:
+            ul
+                li
+                    strong Secure Service Account (default).
+                    | Requires the settings ssaAccountId, ssaKeyId and ssaPrivateKey as well as adminClientId and adminClientSecret in your environment file. The service account must be able to see the found items and their BOMs.
+                li
+                    strong A user account (runAs).
+                    | Set the bomCache option runAs to a user's login ID. The agent then logs in with the admin client (2-legged) and acts on behalf of this user. Only adminClientId and adminClientSecret are required, the SSA settings can be omitted.
+            p The agent only requests read access to PLM. If the option fieldIdCacheDate is used, it also requests write access, as it must store the date of the last cache update in the items. The account must then be allowed to edit this field.
+            h2 BOM view
+            p The BOMs are expanded using a BOM view of the workspace (option bomViewName). This view must contain the columns
+                strong Number
+                | and
+                strong Quantity
+                | . Any further column can be added to the cache using bomFields.
+
+            h1 Enabling the Cache
+            p Add the following option block to your environment file (environment.js, or the file in folder /environments used to start the server) and restart the server. A template with all options is provided in environment.js:
+            pre.code.
+                exports.bomCache = {
+                    enabled        : true,
+                    refreshTimes   : ['02:00'],
+                    workspaceId    : 57,
+                    filter         : [{ field : 'TYPE', type : '0', comparator : 'is', value : 'Top Level Assembly' }],
+                    bomViewName    : 'Details',
+                    bomFields      : ['UNIT_OF_MEASURE'],
+                    detailsFields  : ['TITLE', 'TYPE']
+                };
+            p If the cache is enabled for the first time, the agent builds it about 5 seconds after the server started. The progress is shown in the server console and in the monitoring utility.
+
+            h1 Settings
+            p All settings are defined in the object bomCache of the environment file. Settings that are not provided use the defaults listed below.
+            table.bom-cache
+                thead
+                    tr
+                        th Setting
+                        th Default
+                        th Description
+                tbody
+                    each row in settings
+                        tr
+                            td: code= row[0]
+                            td: code= row[1]
+                            td= row[2]
+
+            h1 Selecting the Items
+            p The agent runs a search in the workspace defined by workspaceId. Each item found is a
+                strong root
+                | of the cache. The search conditions use the same syntax as the filters of the search panels:
+            pre.code.
+                filter : [{ field : 'TYPE', type : '0', comparator : 'is', value : 'Top Level Assembly' },
+                          { field : 'LIFECYCLE', type : '1', comparator : 'is', value : 'Production' }]
+            p Supported comparators are contains, starts-with, ends-with, does-not-contain, is (=), not-equal (!=), after, before, blank and not-blank.
+            p The options latestOnly, releasedOnly and workingOnly are added to the search. If none of them is set, every revision of the found items is cached, which allows to answer where-used questions for all revisions of a product.
+            h2 Using the BOM of a referenced item
+            p Sometimes the search result is not the item owning the BOM. For example, a product record in the Products workspace may reference the engineering BOM in the Items and BOMs workspace. Set fieldIdItem to the ID of the field holding this reference (i.e. ENGINEERING_BOM), and the cache is created as follows:
+            ul
+                li The search still finds the product records (the roots), and these are what applications get back as end items.
+                li For each of them, the BOM is read from the item referenced in the given field. If a field allows multiple values, only the first one is used.
+                li Records without a value in this field are skipped and not cached. The search is extended with a condition to exclude them (if the server does not accept it, they are skipped when read).
+                li The referenced item may be in another workspace. The BOM view is then looked up by name in that workspace, if it does not have a view with this name, its default view is used.
+                li The details of the found record are stored as
+                    strong details
+                    | , the details of the referenced item as
+                    strong bomItem.details
+                    | .
+                li Each record gets its own copy of the BOM, even if several records reference the same item.
+            p Leave fieldIdItem blank to read the BOMs of the found items themselves.
+
+            h1 What is stored
+            p To keep the file small, the cache does not store the responses of PLM. It stores three kinds of information, each of them only once, no matter how many products use them:
+            h3 Items
+            p For each item (each revision) used in a cached BOM: dmsId, workspace ID, descriptor, part number and the ID of its root item, which is the same for all revisions of an item and enables where-used across revisions.
+            h3 BOM lines
+            p For each BOM relationship: relationshipId, parent, child, line number, quantity and the values of the BOM fields defined in bomFields. Sub-assemblies used in many products or in many revisions of a product are stored once and are expanded when read. The level, total quantity, parents and path are calculated while reading.
+            h3 Roots
+            p For each found item: its link, title, revision, refresh time and its details (fields defined in detailsFields, or all fields having a value if the option is empty). With fieldIdItem, also the referenced item with its details.
+            p In a test with 100,000 BOM lines, the cache needed about 130 bytes per BOM line, compared to about 3.7 KB when a copy of every BOM node was stored. After each refresh, the space of removed data is handed back to the file system. The size of each cache file is shown in the monitoring utility.
+
+            h1 How the Cache is Refreshed
+            h2 Schedule
+            p The agent refreshes the cache at each time defined in refreshTimes. In addition, a refresh is started after the server start if the cache is empty, older than 24 hours or if one of the settings fieldIdItem, bomFields and detailsFields changed since the cache was built. Administrators can start a refresh, a rebuild or a refresh of a single item at any time (see Managing the Cache).
+            h2 Safe replacement of data
+            p A refresh never changes the data that applications are reading. The agent writes a new data set and activates it only when the refresh is complete. Meanwhile, requests are answered from the previous data set. This also means that:
+            ul
+                li Items that are no longer found by the search (or the filter) are removed from the cache with the next refresh.
+                li If the BOM of a single item cannot be read, the cached BOM of this item is kept, the error is logged and the refresh continues. The cache is also kept if all items fail or if the refresh is cancelled.
+                li Requests to PLM are retried when PLM answers with errors or rate limits, and the access token is renewed when it expires.
+            h2 Which items are read again
+            p By default, the BOMs of all found items are read with every refresh. This is reliable, but takes long for large data sets. With the options below, the agent only reads the items that need an update and takes the cached data of all others over unchanged. The agent evaluates these rules for each found item in the given order:
+            ol
+                li
+                    strong Skip filter (filterSkipUpdate).
+                    | If the item matches the conditions, it is not read. Its cached data stays as it is. If it was never cached, it remains uncached. The conditions list field IDs and the values to match, i.e.
+                    code [{ field : 'SKIP_CACHE_UPDATE', value : 'true' }, { field : 'FILE', value : '' }]
+                    | . An empty value matches fields without a value. Values are compared with the value or label of the field, ignoring case. The conditions are combined with filterSkipLogic. This rule has priority over all others.
+                li
+                    strong Not cached yet.
+                    | Items without cached data are always read.
+                li
+                    strong Cache date (fieldIdCacheDate).
+                    | After the BOM of an item was cached, the agent stores the current date in this date field of the item. If the item was modified after that date, the BOM is read again. Items that were never modified use their creation date. If the item does not have a cache date, it is read.
+                li
+                    strong Expiration (expirationDays).
+                    | If the cached data of an item is older than the defined number of days, it is read again, even if the item was not modified.
+                li
+                    strong Otherwise
+                    | the cached data is kept.
+            p If fieldIdCacheDate is blank, nothing is stored in PLM and rules 3 to 5 do not apply, all items that are not excluded by the skip filter are read.
+            p The cache date is a date without time. Storing it modifies the item itself, therefore only a modification on a later day than the cache date counts as change.
+            h2 Changed settings
+            p The cache remembers the settings fieldIdItem, bomFields and detailsFields it was built with. If you change one of them, the stored data no longer matches. The monitoring utility indicates this, the next refresh builds the cache from scratch without taking any data over, and refreshing single items is blocked until then. Cache files written by an earlier version of the server are discarded automatically and built again.
+
+            h1 Managing the Cache
+            p The cache can be managed in the Server Monitoring utility (card BOM Cache) by users with administrator privileges:
+            ul
+                li The overview lists all cache files with their size, the number of cached items, the BOM lines, the date of the last refresh, its status and the cache parameters of the environment files using the file.
+                li
+                    strong Refresh
+                    | reads the BOMs again as described above.
+                    strong Rebuild
+                    | removes all cached data first and reads everything.
+                    strong Clear
+                    | removes all cached data.
+                    strong Delete File
+                    | removes a cache file that is not used by this server.
+                li
+                    strong Stop Agent
+                    | and
+                    strong Start Agent
+                    | pause and resume the scheduled refreshes. A refresh in progress is cancelled when the agent is stopped. The agent starts again with the next server start.
+            p Refresh, rebuild and agent control are available for the cache of the environment file the server was started with. Files of other environments can only be reviewed or deleted.
+            p The cache folder
+                strong /bom-cache
+                | is not part of the folder /storage. Its files can neither be requested by URL nor do they show up in the storage statistics and cleanup of the monitoring utility, the size of each cache file is shown in the BOM Cache dialog instead. The folder is created automatically when the server starts, and its contents are excluded from git.
+            p If you operate multiple tenants with multiple environment files, each tenant has its own cache file, named after the tenant or after the option fileName.
+
+            h1 Endpoints
+            p Applications retrieve the cached data with the following endpoints. All of them require a valid PLM session. Like the other endpoints of this server, they answer with status 200 and set
+                code error : true
+                | and a message if a request failed (i.e. if the cache is not enabled or an item is not cached).
+            table.bom-cache
+                thead
+                    tr
+                        th Endpoint
+                        th Description
+                tbody
+                    tr
+                        td: code GET /bom-cache/status
+                        td State of the cache and the agent: running, progress, last refresh, last error, next refresh.
+                    tr
+                        td: code GET /bom-cache/roots
+                        td All cached root items with link, title, revision, refresh time, details and bomItem. Returned in data.products.
+                    tr
+                        td: code GET /bom-cache/bom?link=...
+                        td The cached BOM of a root item as list of nodes (data.bomPartsList) together with the root item (data.root). Pass the link of the root or wsId and dmsId.
+                    tr
+                        td: code GET /bom-cache/where-used?link=...
+                        td The root items using an item in any of its revisions. Pass the link of any revision or wsId and dmsId. The result (data) is the list of root items, each with the nodes using the item in the property usages.
+                    tr
+                        td: code POST /bom-cache/refresh
+                        td Starts a refresh of the whole cache in the background. Requires membership in the Administration [SYSTEM] group.
+                    tr
+                        td: code POST /bom-cache/refresh-item
+                        td Updates the BOM of a single root item (parameters link, or wsId and dmsId) and leaves all other cached data untouched. This request ignores the update rules above and also stores the cache date. If the item no longer references an item (fieldIdItem), it is removed from the cache.
+            h2 BOM nodes
+            p BOM nodes in the responses of /bom and in the usages of /where-used have the following properties:
+            table.bom-cache
+                thead
+                    tr
+                        th Property
+                        th Description
+                tbody
+                    each row in nodes
+                        tr
+                            td: code= row[0]
+                            td= row[1]
+            h2 Where-used
+            p The where-used request finds the item in all of its revisions and climbs the BOMs bottom up to the roots of the cache. For each root, the property usages lists every place the item is used, which also includes the use in sub-assemblies of sub-assemblies. A root is not reported as using itself. If fieldIdItem is used, the referenced BOM item is a usage on level 0. An example of a returned root item:
+            pre.code.
+                {
+                    link        : '/api/v3/workspaces/95/items/15104',
+                    title       : 'PL-26-000067 - Packing Machine',
+                    revision    : '',
+                    refreshedAt : '2026-10-14T01:02:03.456Z',
+                    details     : { TITLE : 'Packing Machine', TYPE : 'Product' },
+                    bomItem     : { link : '/api/v3/workspaces/57/items/22407', title : '...', revision : 'A', details : { ... } },
+                    usages      : [{ dmsId : 15214, wsId : 57, descriptor : '...', partNumber : '...', level : 3, quantity : 4, totalQuantity : 8, ... }]
+                }
+
+            h1 Good to Know
+            ul
+                li The cache is only as current as its last refresh. Changes in PLM are visible after the next refresh of the affected items. Use the refresh of a single item to update an item immediately.
+                li Changes deep in the BOM of a product do not modify the product itself. When fieldIdCacheDate is used, such changes are only found by an expiration (expirationDays) or by a manual refresh. Choose an expiration that suits your change frequency.
+                li The depth of the expansion is limited by the option depth. Components below this level are neither cached nor found in where-used requests.
+                li The BOM view defines the revision of the components that are shown (option revisionBias). Where-used requests find the revisions that are part of the cached BOMs.
+                li Cached data is shared by all users. Define the account of the agent (SSA or runAs) so that it can see everything that users of the applications are allowed to see through the cache.
+                li If a refresh fails, the previous data stays available. Check the server console or the status in the monitoring utility for the reason.

@@ -10,6 +10,8 @@ const { execSync, spawn } = require('child_process');
 const { validatePLMSystemAdmin } = require('./landing');
 const plm           = require('./plm');
 const consoleBuffer = require('../lib/console-buffer');
+const bomCache      = require('../lib/bom-cache');
+const bomCacheAgent = require('../lib/bom-cache-agent');
 
 const ROOT             = path.join(__dirname, '..');
 const STORAGE_ROOT     = path.join(ROOT, 'storage');
@@ -657,7 +659,6 @@ function listStorageFolders() {
         .map(function(entry) { return entry.name; });
 
 }
-
 router.get('/storage', function(req, res) {
 
     let folders = listStorageFolders();
@@ -690,7 +691,6 @@ router.get('/storage', function(req, res) {
     });
 
 });
-
 
 
 /* ------------------------------------------------------------------------------
@@ -754,7 +754,6 @@ router.get('/storage/history', function(req, res) {
     });
 
 });
-
 
 
 /* ------------------------------------------------------------------------------
@@ -840,6 +839,173 @@ router.post('/storage/cleanup', function(req, res) {
     });
 
     res.json({ dryRun : false, filesDeleted : deleted, filesFailed : failed, bytesFreed : bytesToFree });
+
+});
+
+
+
+/* ------------------------------------------------------------------------------
+    BOM CACHE : OVERVIEW OF ALL CACHE FILES
+    Lists the cache files in folder /bom-cache as well as the ones expected from the
+    environment files (environment.js and /environments), including the BOM cache
+    parameters of each environment file using them.
+   ------------------------------------------------------------------------------ */
+let bomCacheEnvironments = { time : 0, list : [] };
+
+router.get('/bom-cache', function(req, res) {
+
+    res.json(getBomCacheOverview());
+
+});
+function getBomCacheOverview() {
+
+    let environments = getBomCacheEnvironments();
+    let active       = bomCacheAgent.getCache();
+    let activeFile   = (active === null) ? '' : path.basename(active.file);
+    let names        = bomCache.listFiles();
+
+    environments.forEach(function(environment) {
+        if(names.indexOf(environment.file) === -1) names.push(environment.file);
+    });
+
+    let caches = names.sort().map(function(name) {
+
+        let info = bomCache.inspect(name);
+
+        info.active       = (name === activeFile);
+        info.environments = environments.filter(function(environment) { return environment.file === name; });
+
+        return info;
+
+    });
+
+    return { agent : bomCacheAgent.getStatus(), activeFile : activeFile, caches : caches };
+
+}
+function getBomCacheEnvironments() {
+
+    // The environment files are read at most once a minute, the dialog polls the overview every few seconds
+    if((Date.now() - bomCacheEnvironments.time) < 60000) return bomCacheEnvironments.list;
+
+    let environments = [];
+    let files        = [path.join(ROOT, 'environment.js')];
+
+    if(fs.existsSync(path.join(ROOT, 'environments'))) {
+        fs.readdirSync(path.join(ROOT, 'environments')).forEach(function(name) {
+            if(name.endsWith('.js') && (name !== 'template.js')) files.push(path.join(ROOT, 'environments', name));
+        });
+    }
+
+    files.forEach(function(file) {
+
+        if(!fs.existsSync(file)) return;
+
+        try {
+
+            let environment = loadFreshModule(file);
+
+            if(!environment.tenant) return;
+
+            let settings = bomCacheAgent.normalize(environment.bomCache);
+
+            environments.push({
+                environment : path.relative(ROOT, file),
+                tenant      : environment.tenant,
+                configured  : (typeof environment.bomCache !== 'undefined'),
+                file        : bomCache.getFileName(environment.tenant, settings.fileName),
+                settings    : settings
+            });
+
+        } catch(error) {
+            console.log('  Monitoring : could not read ' + file + ' (' + error.message + ')');
+        }
+
+    });
+
+    bomCacheEnvironments = { time : Date.now(), list : environments };
+
+    return environments;
+
+}
+
+
+
+/* ------------------------------------------------------------------------------
+    BOM CACHE : ACTIONS
+    refresh : read all BOMs again and replace the data when done (keeps the previous data if it fails)
+    rebuild : remove all cached data and build it again
+    clear   : remove all cached data
+    delete  : delete a cache file which is not used by this server
+    start / stop : the daily refresh of the agent
+   ------------------------------------------------------------------------------ */
+router.post('/bom-cache/refresh', function(req, res) {
+
+    if(bomCacheAgent.getCache() === null) return res.status(409).json({ error : 'The BOM cache is not enabled on this server.' });
+
+    if(bomCacheAgent.getStatus().running) return res.status(409).json({ error : 'A refresh is already in progress.' });
+
+    bomCacheAgent.refresh();
+
+    res.json({ ok : true, status : bomCacheAgent.getStatus() });
+
+});
+router.post('/bom-cache/rebuild', function(req, res) {
+
+    if(bomCacheAgent.getCache() === null) return res.status(409).json({ error : 'The BOM cache is not enabled on this server.' });
+
+    try {
+        bomCacheAgent.rebuild();
+    } catch(error) {
+        return res.status(409).json({ error : error.message });
+    }
+
+    res.json({ ok : true, status : bomCacheAgent.getStatus() });
+
+});
+router.post('/bom-cache/clear', function(req, res) {
+
+    if(bomCacheAgent.getCache() === null) return res.status(409).json({ error : 'The BOM cache is not enabled on this server.' });
+
+    try {
+        bomCacheAgent.clear();
+    } catch(error) {
+        return res.status(409).json({ error : error.message });
+    }
+
+    res.json({ ok : true, status : bomCacheAgent.getStatus() });
+
+});
+router.post('/bom-cache/delete', function(req, res) {
+
+    let name = path.basename(String(req.body.file || ''));
+    let info = getBomCacheOverview();
+    let item = info.caches.filter(function(cache) { return cache.file === name; })[0];
+
+    if(!item)        return res.status(404).json({ error : 'Unknown cache file.' });
+    if(item.active)  return res.status(409).json({ error : 'This cache is in use by this server, use Clear instead.' });
+    if(!item.exists) return res.status(404).json({ error : 'The cache file does not exist.' });
+
+    try {
+        bomCache.removeFiles(name);
+    } catch(error) {
+        return res.status(409).json({ error : error.message });
+    }
+
+    res.json({ ok : true });
+
+});
+router.post('/bom-cache/agent/stop', function(req, res) {
+
+    if(!bomCacheAgent.stop()) return res.status(409).json({ error : 'The agent is not active.' });
+
+    res.json({ ok : true, status : bomCacheAgent.getStatus() });
+
+});
+router.post('/bom-cache/agent/start', function(req, res) {
+
+    if(!bomCacheAgent.resume()) return res.status(409).json({ error : 'The agent is not stopped (it is either active already or disabled in the environment file).' });
+
+    res.json({ ok : true, status : bomCacheAgent.getStatus() });
 
 });
 

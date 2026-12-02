@@ -95,6 +95,10 @@ function onListening() {
 
 	startupInfo.forEach(function(line) { console.log(line); });
 
+	// Automatic refresh of the BOM cache, only active if enabled in the settings of the environment file (bomCache)
+	require('../lib/bom-cache-agent').start(app);
+	console.log();
+
 	app.locals.startupInfo = startupInfo.join(';');
 
 }
@@ -104,16 +108,26 @@ function buildStartupInfoLines(bind) {
 	let lines = [];
 
 	lines.push('');
-	lines.push('  >> Using PLM Tenant       ' + app.locals.tenant);
-	lines.push('  >> Using Client ID        ' + app.locals.clientId.substring(0, 8) + '...');
-	lines.push('  >> Using redirect Uri     ' + app.locals.redirectUri);
-	lines.push('  >> Using environment file ' + app.locals.environment);
-	lines.push('  >> Using settings file    ' + app.locals.settings);
-	lines.push('  >> Using Default Theme    ' + app.locals.defaultTheme);
-	lines.push('  >> Cache Enabled?         ' + app.locals.enableCache);
-	lines.push('  >> Debug Mode Enabled?    ' + app.locals.debugMode);
-	lines.push('  >> Fusion Connected?      ' + app.locals.fusionConnected);
-	lines.push('  >> Listening on           ' + bind);
+	lines.push('  >> Using PLM Tenant          ' + app.locals.tenant);
+	lines.push('  >> Using Client ID           ' + app.locals.clientId.substring(0, 8) + '...');
+	lines.push('  >> Using redirect Uri        ' + app.locals.redirectUri);
+	lines.push('  >> Using environment file    ' + app.locals.environment);
+	lines.push('  >> Using settings file       ' + app.locals.settings);
+	lines.push('  >> Using Default Theme       ' + app.locals.defaultTheme);
+	lines.push('  >> Cache Enabled?            ' + app.locals.enableCache);
+	lines.push('  >> Debug Mode Enabled?       ' + app.locals.debugMode);
+	lines.push('  >> Fusion Connected?         ' + app.locals.fusionConnected);
+	lines.push('  >> Listening on              ' + bind);
+	lines.push('  >> BOM Cache Enabled?        ' + app.locals.bomCache.enabled);
+	lines.push('  >> BOM Cache Refresh Time    ' + app.locals.bomCache.refreshTime);
+	lines.push('  >> BOM Cache Workspace Id    ' + app.locals.bomCache.workspaceId);
+	lines.push('  >> BOM Cache User Account    ' + app.locals.bomCache.runAs);
+
+	if(app.locals.monitoringSecret !== '') {
+		lines.push('  >> Server Monitoring         enabled by monitoring secret');
+	} else {
+		lines.push('  >> Server Monitoring         disabled (no secret defined)');
+	}	
 
 	if((app.locals.adminClientId === '') || (app.locals.adminClientSecret === '')) {
 		lines.push('');

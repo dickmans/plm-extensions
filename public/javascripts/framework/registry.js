@@ -593,8 +593,32 @@ const registry = {
                 ],                
                 additional : [ 
                     'bomViewSelector', 
-                    'editable' 
-                ]
+            },{ // insertBOMCacheRoots
+                id          : 'insertBOMCacheRoots',
+                description : "Shows the top-level (root) assemblies that ultimately contain the item, taken from the server's BOM cache.",
+                usage       : "Use to answer 'which top-level products ultimately contain this part?' from where-used. Typical cases: impact analysis before a change, or navigating up to finished assemblies. Pair it with insertParents when users also need the immediate level.",
+                className   : 'cache-roots',
+                inputs      : [{
+                    id          : 'link',
+                    title       : 'Item link',
+                    description : 'API link of the item for which the root items and paths should be displayed',
+                    default     : '/api/v3/workspaces/57/items/18702',
+                    type        : 'string',
+                    required    : true
+                }],
+                defaults : {
+                    id          : 'cache-roots',
+                    headerLabel : 'Root Parents',
+                    layout      : 'table',
+                    tileIcon    : 'icon-link',
+                },
+                data : [ 
+                    'fieldsEx', 'fieldsIn', 'fieldsLimit',
+                    'workspacesIn', 'workspacesEx'  
+                ],
+                filters : [ 'filterByLifecycle', 'filterByWorkspace' ],
+                additional : [
+                ]                         
             },{ // insertRootParents
                 id          : 'insertRootParents',
                 description : "Shows the top-level (root) assemblies that ultimately contain the item, taken from its Where-Used, together with the path to each.",

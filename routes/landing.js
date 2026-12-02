@@ -36,6 +36,13 @@ router.get('/docs/monitoring', function(req, res, next) {
         theme : (typeof req.query.theme === 'undefined') ? req.app.locals.defaultTheme : req.query.theme
     });
 });
+router.get('/docs/bom-cache', function(req, res, next) {
+    if(isServiceDisabled('docs', req, res)) return;
+    res.render('docs/bom-cache', {
+        title : 'PLM UX BOM Cache',
+        theme : (typeof req.query.theme === 'undefined') ? req.app.locals.defaultTheme : req.query.theme
+    });
+});
 router.get('/docs', function(req, res, next) {
     if(isServiceDisabled('docs', req, res)) return;
     res.render('framework/docs', {

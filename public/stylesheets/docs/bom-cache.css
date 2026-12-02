@@ -1,0 +1,30 @@
+table.bom-cache {
+    border-collapse : collapse;
+    margin          : 20px 0px 30px;
+    width           : 100%;
+}
+table.bom-cache th,
+table.bom-cache td {
+    border-bottom : 1px solid var(--color-surface-level-3);
+    padding       : 8px 12px;
+    text-align    : left;
+    vertical-align: top;
+}
+table.bom-cache th {
+    background  : var(--color-surface-level-2);
+    font-weight : 700;
+}
+table.bom-cache td:first-child {
+    white-space : nowrap;
+}
+code {
+    background    : var(--color-surface-level-2);
+    border-radius : 3px;
+    font-family   : 'Courier New', monospace;
+    font-size     : 0.9em;
+    padding       : 1px 6px;
+}
+pre.code {
+    margin-top : 14px;
+    overflow-x : auto;
+}

@@ -7146,6 +7146,151 @@ function insertFlatBOMDataDone(id, data) {}
 // }
 
 
+// Insert BOM Cache Roots
+function insertBOMCacheRoots(link, params) {
+
+    if(isBlank(link)) return;
+
+    const id = getPanelSettings('insertBOMCacheRoots', params, { link : link });
+    
+    genPanelElements(id);     
+    insertBOMCacheRootsDone(id);
+
+    settings[id].load();
+
+}
+function insertBOMCacheRootsData(id) {
+
+    settings[id].timestamp = startPanelContentUpdate(id);
+
+    let params = {
+        link      : settings[id].link,
+        timestamp : settings[id].timestamp
+    }
+
+    let requests = [
+        $.get('/bom-cache/where-used', params),
+        $.get('/plm/workspaces', { useCache : true } )
+    ]
+
+    Promise.all(requests).then(function(responses) {
+
+        console.log(responses);
+
+        if(stopPanelContentUpdate(responses[0], settings[id])) return;
+
+        let items           = [];
+        let listWorkspaces  = [];
+        let listLifecycles  = [];
+        let columns         = [
+            { displayName : 'Item',      fieldId : 'item'      },
+            { displayName : 'Lifecycle', fieldId : 'lifecycle' },
+            { displayName : 'Quantity',  fieldId : 'quantity'  },
+            { displayName : 'Hierarchy', fieldId : 'hierarchy' }
+        ]
+
+
+        for(let column of columns) {
+            if(includePanelTableColumn(column.fieldId, column.displayName, settings[id], settings[id].columns.length)) {
+                settings[id].columns.push(column);
+            }
+        }
+
+        for(let item of responses[0].data) {
+
+            let workspace     = '';
+            let linkWorkspace = item.link.split('/items/')[0];
+
+            for(let ws of responses[1].data.items) {
+                if(linkWorkspace === ws.link) {
+                    workspace = ws.title;
+                    break;
+                }
+            }
+
+            if((settings[id].workspacesIn.length === 0) || ( settings[id].workspacesIn.includes(workspace))) {
+                if((settings[id].workspacesEx.length === 0) || (!settings[id].workspacesEx.includes(workspace))) {
+
+                    let lifecycle   = '';
+                    // let quantity    = '';
+
+                    // for(let field of node.fields) {
+                    //             if(field.title === 'QUANTITY' ) quantity  = field.value;
+                    //     else if(field.title === 'LIFECYCLE') lifecycle = field.value;
+                    // }
+
+                    // let path = [];
+
+                    if(!listWorkspaces.includes(workspace)) listWorkspaces.push(workspace);
+                    if(!listLifecycles.includes(lifecycle)) listLifecycles.push(lifecycle);
+                    
+                    // getRootChildren(path, responses[0].data.edges, responses[0].data.nodes, node.item.urn, 1);
+
+                    let contentItem = genPanelContentItem(settings[id], {
+                        link        : item.link,
+                        title       : item.title,
+                        subtitle    : workspace,
+                    });
+
+                    // contentItem.path = path;
+
+                    contentItem.data = [
+                        { fieldId : 'item'       , value : item.title },
+                        // { fieldId : 'lifecycle'  , value : lifecycle       },
+                        // { fieldId : 'quantity'   , value : quantity        },
+                        { fieldId : 'hierarchy'  , value : ''              }
+                    ];
+        
+                    contentItem.filters = [
+                        { key : 'lifecycle', value : lifecycle },
+                        { key : 'workspace', value : workspace }
+                    ];                                
+
+                    items.push(contentItem);
+
+                }
+            }
+
+        }
+
+        sortArray(listLifecycles, 0);
+        sortArray(listWorkspaces, 0);
+        setPanelFilterOptions(id, 'lifecycle', listLifecycles);
+        setPanelFilterOptions(id, 'workspace', listWorkspaces);
+        finishPanelContentUpdate(id, items);
+        insertRootParentsDataDone(id, responses[0].data);
+           
+    });
+    
+}
+function getRootChildren(path, edges, nodes, parent, level) {
+
+    for(let edge of edges) {
+
+        if(parent === edge.child) {
+
+            for(let node of nodes) {
+                if(parent === node.item.urn) {
+                    path.push({
+                        level : level,
+                        link : node.item.link,
+                        title : node.item.title
+                    });
+                }
+            }
+
+            getRootChildren(path, edges, nodes, edge.parent, level + 1);
+
+        }
+
+    }
+
+}
+function insertBOMCacheRootsDone(id) {}
+function insertBOMCacheRootsDataDone(id, data) {}
+
+
+
 // Insert Where Used root items
 function insertRootParents(link, params) {
 

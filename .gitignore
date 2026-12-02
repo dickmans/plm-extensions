@@ -19,3 +19,4 @@ package-lock.json
 !.gitkeep
 .DS_Store*
 run.sh
+/bom-cache/*

@@ -42,6 +42,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     const plm         = require('./routes/plm');
     const vault       = require('./routes/pdm');
     const aps         = require('./routes/aps');
+    const bomCache    = require('./routes/bom-cache');
     const services    = require('./routes/services');
     const monitoring  = require('./routes/monitoring');
     const environment = require(pathEnvironment);
@@ -56,6 +57,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.locals.settings          = process.env.SETTINGS            || environment.settings;
     app.locals.defaultTheme      = process.env.DEFAULT_THEME       || environment.defaultTheme      || 'dark';
     app.locals.enableCache       = process.env.ENABLE_CACHE        || environment.enableCache       || true;
+    app.locals.bomCache          =                                    environment.bomCache          || {};
     app.locals.debugMode         = process.env.DEBUG_MODE          || environment.debugMode         || false;
     app.locals.fusionConnected   = process.env.FUSION_CONNECTED    || environment.fusionConnected   || false;
     app.locals.adminClientId     = process.env.ADMIN_CLIENT_ID     || environment.adminClientId     || '' ;
@@ -162,6 +164,7 @@ if ((process.argv.length > 2) && (!fs.existsSync(pathEnvironment))) {
     app.use('/plm', plm);
     app.use('/vault', vault);
     app.use('/aps', aps);
+    app.use('/bom-cache', bomCache);
     app.use('/services', services);
     app.use('/storage', storage);
     app.use('/monitoring/api', monitoring);
