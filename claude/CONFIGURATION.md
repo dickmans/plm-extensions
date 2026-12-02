@@ -32,7 +32,7 @@ npm start adsktenant        # loads ./environments/adsktenant.js
 | `clientId` | `CLIENT_ID` | APS app of type *Desktop, Mobile, Single-Page App*; must be whitelisted in the tenant |
 | `redirectUri` | `REDIRECT_URI` | Must match the APS callback URL **exactly**, or login fails with `400 - Invalid redirect_uri` |
 | `settings` | `SETTINGS` | Which file in `settings/` to merge — defaults to `custom.js` |
-| `defaultTheme` | `DEFAULT_THEME` | `dark`, `light`, `black` or `fusion`; overridable per request with `?theme=` |
+| `defaultTheme` | `DEFAULT_THEME` | `dark`, `light`, `black`, `fusion` or `blue`; overridable per request with `?theme=` |
 | `enableCache` | `ENABLE_CACHE` | Master switch for server-side response caching |
 | `debugMode` | `DEBUG_MODE` | Logs resolved panel settings to the browser console |
 | `fusionConnected` | `FUSION_CONNECTED` | Enables Fusion component support |

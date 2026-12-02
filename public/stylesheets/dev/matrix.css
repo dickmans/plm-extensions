@@ -292,7 +292,6 @@ body.edit-mode .matrix-cell:hover .button.matrix-cell-action {
     gap     : 4px;
 }
 #status-bar > div {
-    background    : var(--color-surface-level-4);
     border-bottom : var(--border-status-bar) solid transparent;
     cursor        : pointer;
     display       : flex;
@@ -302,6 +301,7 @@ body.edit-mode .matrix-cell:hover .button.matrix-cell-action {
     height        : var(--height-status-bar);
     min-height    : var(--height-status-bar);
     line-height   : var(--height-status-bar);
+    padding       : 0px;
     text-align    : center;
     transition    : all 0.25s ease;
     justify-content : center;
@@ -310,13 +310,10 @@ body.edit-mode .matrix-cell:hover .button.matrix-cell-action {
     cursor : pointer;
 }
 .status-bar-counter { font-weight : 800; }
-#status-bar > div:hover {
-    background : var(--color-surface-level-5);
-}
-#status-bar-failure { border-color : var(--color-status-failure) !important; }
-#status-bar-missing { border-color : var(--color-status-missing) !important; }
-#status-bar-pending { border-color : var(--color-status-pending) !important; }
-#status-bar-success { border-color : var(--color-status-success) !important; }
+#status-bar-failure { border-bottom-color : var(--color-status-failure) !important; }
+#status-bar-missing { border-bottom-color : var(--color-status-missing) !important; }
+#status-bar-pending { border-bottom-color : var(--color-status-pending) !important; }
+#status-bar-success { border-bottom-color : var(--color-status-success) !important; }
 
 #status-bar > .selected,
 #status-bar > .selected:hover {
@@ -324,6 +321,10 @@ body.edit-mode .matrix-cell:hover .button.matrix-cell-action {
     color      : white;
 }
 
+.blue-theme #status-bar > .selected,
+.blue-theme #status-bar > .selected:hover {
+    color : var(--color-blue-500);
+}
 
 
 /* CREATE DIALOG */
