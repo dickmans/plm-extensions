@@ -216,6 +216,19 @@ body.dark-theme  #guiviewer3d-toolbar .button-toggle-highlight-on:hover {
 .customSelectionToolbar.highlight-off .button-toggle-highlight-on  { display : none; }
 
 
+/*  BOUNDING BOX TOGGLE */
+/* ----------------------------------------------------------------------------- */
+.button-toggle-boundingbox-on,
+.button-toggle-boundingbox-on:hover,
+body.dark-theme  #guiviewer3d-toolbar .button-toggle-boundingbox-on:hover {
+    background   : var(--color-blue-500) !important; 
+    border-color : var(--color-blue-500) !important; 
+}
+.button-toggle-boundingbox-on .icon-select::before { color : white !important; }
+.customSelectionToolbar.boundingbox-on  .button-toggle-boundingbox-off { display : none; }
+.customSelectionToolbar.boundingbox-off .button-toggle-boundingbox-on  { display : none; }
+
+
 /*  COMPONENTS LIST VIEWS EXTENSION  */
 /* ----------------------------------------------------------------------------- */
 .components-list-views-button::before {
