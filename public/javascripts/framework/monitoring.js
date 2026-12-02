@@ -15,6 +15,8 @@ let chartStorageMini    = null;
 let chartMemoryDetail   = null;
 let chartStorageDetail  = null;
 let chartStorageHistory = null;
+let bomCacheTimer       = null;
+let bomCacheMessage     = '';
 
 
 $(document).ready(function() {
@@ -48,6 +50,7 @@ function setUIEvents() {
     $('#card-sessions' ).click(function() { showDetailsDialog(); showActiveSessions();       });
     $('#card-memory'   ).click(function() { showDetailsDialog(); showMemoryConsumption();    });
     $('#card-storage'  ).click(function() { showStorageDialog();                             });
+    $('#card-bomcache' ).click(function() { showBomCacheDialog();                            });
 
     $('#action-server-restart').click(function() { 
         showConfirmationDialog({
@@ -90,6 +93,15 @@ function setUIEvents() {
     $('#cleanup-size').keyup(previewCleanup);
     $('#storage-cleanup-confirm').click(confirmCleanup);
     $('#storage-dialog-refresh').click(updateStorageDialog);
+
+
+    // BOM Cache Management
+    $('.bomcache-action').click(function(e) {
+        e.stopPropagation();
+        runBomCacheAction($(this));
+    });
+    $('#bomcache-dialog-refresh').click(loadBomCache);
+    // $('#bomcache-dialog-content').on('click', '.bomcache-action', function() { runBomCacheAction($(this)); });
 
 }
 function showDetailsDialog() {
@@ -412,6 +424,7 @@ function refreshBasePanels() {
 
     loadSessions();
     loadStorage();
+    loadBomCache();
     loadDeployStatus();
 
 }
@@ -1073,6 +1086,283 @@ function confirmCleanup() {
 
 
 /* ------------------------------------------------------------------------------
+    BOM CACHE
+   ------------------------------------------------------------------------------ */
+function loadBomCache() {
+
+    if(!monitoringUnlocked) return;
+
+    $('#bomcache-info').html('');
+
+    $.get('/monitoring/api/bom-cache', {}, function(response) {
+
+        renderBomCacheCard(response);
+        if($('#bomcache-dialog').is(':visible')) renderBomCacheDialog(response);
+
+    });
+
+}
+function renderBomCacheCard(response) {
+
+    let active     = response.caches.filter(function(cache) { return cache.active; })[0];
+    let state      = response.agent.agent.state ? response.agent.agent.state : 'disabled';
+    let elemButton = $('#bomcache-action-agent');
+
+    if(!active) {
+        $('#bomcache-roots').text('—');
+        $('#bomcache-info' ).text(getBomCacheAgentText(response.agent.agent || { state : 'disabled' }));
+        return;
+    }
+
+    $('#bomcache-roots').text(active.roots);
+
+    if(state === 'disabled') {
+
+        elemButton.addClass('disabled').removeClass('red');
+
+    } else {
+
+        elemButton.removeClass('disabled');
+
+        if(state === 'active')  elemButton.html('Stop Agent' ).attr('data-action', 'agent/stop').addClass('red');
+        if(state === 'stopped') elemButton.html('Start Agent').attr('data-action', 'agent/start').removeClass('red');
+    } 
+
+    getBomCacheAgentText(response.agent.agent), formatBytes(active.size);
+
+    if(response.agent.running) {
+        addBOMCacheInfo(getBomCacheRunningText(response.agent), 'bomcache-status-datetime');
+    } else if(active.lastFinished) {
+        addBOMCacheInfo('Last ' + (active.lastKind || 'refresh') + '<br/>' + new Date(active.lastFinished).toLocaleString() + (active.lastDuration ? '<br/>took ' + formatProcessTime(active.lastDuration / 1000) : ''), 'bomcache-status-datetime');
+    } else addBOMCacheInfo('No data yet');
+
+}
+function getBomCacheRunningText(agent) {
+
+    // Progress and processing time of the process running now : done / total, time elapsed, expected in total and remaining
+
+    let progress = agent.progress;
+    let text     = (agent.run && agent.run.kind === 'rebuild' ? 'Rebuilding ' : 'Refreshing ') + progress.done + ' / ' + progress.total;
+
+    text += '<br/>' + formatProcessTime(progress.elapsedMs / 1000) + ' elapsed';
+
+    if(progress.expectedMs !== null) text += ', about ' + formatProcessTime(progress.remainingMs / 1000) + ' remaining<br/>expected in total ' + formatProcessTime(progress.expectedMs / 1000);
+
+    return text;
+
+}
+function getBomCacheAgentText(agent, running) {
+
+    switch(agent.state) {
+        case 'active'  : 
+            addBOMCacheInfo('Agent active', 'bomcache-status-text');
+            addBOMCacheInfo((agent.nextRun ? 'Next refresh <br/>' + new Date(agent.nextRun).toLocaleString() : ''), 'bomcache-status-datetime');
+            break;
+        case 'stopped' : return 'Agent stopped, no scheduled refresh';
+        default        : return 'Not enabled in the environment file of this server';
+    }
+
+}
+function addBOMCacheInfo(text, className) {
+
+    let elemText = $('<div>' + text + '</div>');
+
+    if(typeof className !== 'undefined') elemText.addClass(className);
+
+    $('#bomcache-info').append(elemText);
+
+}
+function showBomCacheDialog() {
+
+    $('.dialog').hide();
+    $('#overlay').show();
+    $('#bomcache-dialog').show();
+
+    $('#bomcache-list').html('Loading…');
+
+    bomCacheMessage = '';
+
+    loadBomCache();
+
+    if(bomCacheTimer) clearInterval(bomCacheTimer);
+
+    // Follow the progress of a running refresh while the dialog is open
+    bomCacheTimer = setInterval(function() {
+        if($('#bomcache-dialog').is(':visible')) loadBomCache();
+        else { clearInterval(bomCacheTimer); bomCacheTimer = null; }
+    }, 3000);
+
+}
+function formatBomCacheValue(value) {
+
+    if(Array.isArray(value)) {
+        if(value.length === 0) return '— (all items of the workspace)';
+        return value.map(function(filter) {
+            return escapeHtml(filter.field + ' ' + (filter.comparator || '=') + ' ' + (filter.value === '' ? '(blank)' : filter.value));
+        }).join('<br>');
+    }
+
+    if(value === '' || value === null) return '—';
+
+    return escapeHtml(String(value));
+
+}
+function renderBomCacheDialog(response) {
+
+    let agent   = response.agent;
+    let running = (agent.running === true);
+
+    // Agent
+    // let agentHtml = '<div class="bomcache-agent-text"><b>' + getBomCacheAgentText(agent.agent || { state : 'disabled' }) + '</b>';
+
+    // if(running) {
+    //     agentHtml += '<br>Refresh in progress : ' + agent.progress.done + ' of ' + agent.progress.total + ' top level items' + ((agent.progress.failed > 0) ? ', ' + agent.progress.failed + ' failed' : '');
+    //     if(agent.agent.cancelling) agentHtml += ' (cancelling)';
+    // } else if(agent.lastError) {
+    //     agentHtml += '<br><span class="bomcache-error">Last refresh failed : ' + escapeHtml(agent.lastError) + '</span>';
+    // }
+
+    // if(bomCacheMessage !== '') agentHtml += '<br><span class="bomcache-error">' + escapeHtml(bomCacheMessage) + '</span>';
+
+    // agentHtml += '</div>';
+
+    // Cache files
+    if(response.caches.length === 0) {
+        $('#bomcache-list').html('<div class="bomcache-hint">No BOM cache files found. Set bomCache.enabled = true in your environment file and restart the server to create one.</div>');
+        return;
+    }
+
+    let html = '';
+
+    response.caches.forEach(function(cache) {
+
+        if(cache.active) {
+
+            $('#bomcache-dialog-header').html(escapeHtml(cache.file));
+
+            let tags = '';
+
+            if(!cache.exists)                 tags += '<span class="bomcache-tag">Not created yet</span>';
+            if(cache.active && running)       tags += '<span class="bomcache-tag running">' + getBomCacheRunningText(agent).replace(/<br\/>/g, ' | ') + '</span>';
+            else if(cache.state === 'failed') tags += '<span class="bomcache-tag failed">Last refresh failed</span>';
+            if(cache.active)                  tags += '<span class="bomcache-tag active">Used by this server</span>';
+
+            $('#bomcache-tags').html(tags);
+
+            console.log(cache);
+
+            $('#bomcache-stats').html(
+                '<div><div class="bomcache-stat-value">' + (cache.exists ? formatBytes(cache.size) : '—') + '</div><div class="bomcache-stat-label">Storage size</div></div>' +
+                '<div><div class="bomcache-stat-value">' + (cache.exists ? cache.roots : '—') + '</div><div class="bomcache-stat-label">Top level items</div></div>' +
+                '<div><div class="bomcache-stat-value">' + (cache.exists ? cache.bomLines : '—') + '</div><div class="bomcache-stat-label">BOM lines</div></div>' +
+                '<div><div class="bomcache-stat-value">' + (cache.lastFinished ? new Date(cache.lastFinished).toLocaleDateString() : '—') + '</div><div class="bomcache-stat-label">Last refresh' + (cache.lastFinished ? ' (' + new Date(cache.lastFinished).toLocaleTimeString() + ')' : '') + '</div></div>' +
+                '<div><div class="bomcache-stat-value">' + (cache.lastDuration ? formatProcessTime(cache.lastDuration / 1000) : '—') + '</div><div class="bomcache-stat-label">Last ' + (cache.lastKind || ' refresh') + ' duration</div></div>' +
+                '<div><div class="bomcache-stat-value">' + (cache.state || '—') + '</div><div class="bomcache-stat-label">Status</div></div>'
+            );
+
+            if(cache.error)     html += '<div class="bomcache-error">' + escapeHtml(cache.error) + '</div>';
+            if(cache.lastError && !cache.active) html += '<div class="bomcache-error">Last error : ' + escapeHtml(cache.lastError) + '</div>';
+
+            if(cache.environments.length === 0) {
+                html += '<div class="bomcache-hint bomcache-params">No environment file defines this cache file.</div>';
+            }
+
+            cache.environments.forEach(function(environment) {
+
+                let settings    = environment.settings;
+                let htmlParams  = '<div id="bomcache-params-title">BOM Cache parameters defined in ' + escapeHtml(environment.environment) + ' (tenant ' + escapeHtml(environment.tenant) + ')' + (environment.configured ? '' : ' – no bomCache settings defined, defaults shown') + '</div>';
+                    htmlParams += '<div id="bomcache-params-grid"><tbody>';
+
+                [
+                    ['Enabled'                , settings.enabled        ],
+                    ['Refresh times'          , (settings.refreshTimes || []).join(', ')],
+                    ['Refresh on start'       , settings.refreshOnStart ],
+                    ['Run as'                 , settings.runAs || 'Secure Service Account'],
+                    ['Top level workspace ID' , settings.workspaceId    ],
+                    ['Top level item filter'  , settings.filter         ],
+                    ['Filter logic'           , settings.filterLogic    ],
+                    ['BOM item field'         , settings.fieldIdItem || '— (BOM of the found items)'],
+                    ['Cache date field'       , settings.fieldIdCacheDate || '— (not stored, all found items are updated)'],
+                    ['Skip update filter'     , (settings.filterSkipUpdate && settings.filterSkipUpdate.length) ? settings.filterSkipUpdate : '—'],
+                    ['Skip filter logic'      , settings.filterSkipLogic],
+                    ['Expiration (days)'      , settings.expirationDays || 'none'],
+                    ['Latest releases only'   , settings.latestOnly     ],
+                    ['Released only'          , settings.releasedOnly   ],
+                    ['Working only'           , settings.workingOnly    ],
+                    ['BOM view'               , settings.bomViewName || 'default view'],
+                    ['BOM line fields'        , (settings.bomFields && settings.bomFields.length) ? settings.bomFields.join(', ') : '—'],
+                    ['Item detail fields'     , (settings.detailsFields && settings.detailsFields.length) ? settings.detailsFields.join(', ') : '— (all fields with a value)'],
+                    ['Revision bias'          , settings.revisionBias   ],
+                    ['Depth'                  , settings.depth          ],
+                    ['Concurrency'            , settings.concurrency    ],
+                    ['Maximum top level items', settings.maxRoots || 'no limit']
+                ].forEach(function(row) {
+                    htmlParams += '<div class="bomcache-stat-label">' + row[0] + '</div><div class="value">' + formatBomCacheValue(row[1]) + '</div>';
+                });
+
+                htmlParams += '</div>';
+
+                $('#bomcache-params').html(htmlParams);
+
+            });
+
+            if(cache.active) {
+                $('.bomcache-action.bomcache-enabled').removeClass('hidden');
+                $('.bomcache-action.bomcache-disabled').addClass('hidden');
+            } else if(cache.exists) {
+                $('.bomcache-action.bomcache-enabled').addClass('hidden');
+                $('.bomcache-action.bomcache-disabled').removeClass('hidden');
+            }
+
+        }
+
+    });
+
+}
+function runBomCacheAction(elemButton) {
+
+    if(elemButton.hasClass('disabled')) return;
+
+    let action = elemButton.attr('data-action');
+    let file   = elemButton.data('file');
+
+    let confirmations = {
+        'rebuild'     : { title : 'Rebuild BOM Cache',       message : 'All cached data will be removed and built again. Applications using the cache will not find any data until the rebuild is complete. Do you want to continue?' },
+        'clear'       : { title : 'Clear BOM Cache',         message : 'All cached data will be removed. Applications using the cache will not find any data until the next refresh. Do you want to continue?' },
+        'delete'      : { title : 'Delete BOM Cache File',   message : 'The file ' + escapeHtml(String(file)) + ' will be deleted. If another server instance is using this file, its cache will break. Do you want to continue?' },
+        'agent/stop'  : { title : 'Stop BOM Cache Agent',    message : 'The scheduled daily refresh will stop and a refresh in progress will be cancelled. The agent starts again when the server is restarted. Do you want to continue?' }
+    };
+
+    if(confirmations.hasOwnProperty(action, file)) {
+        showConfirmationDialog({
+            idParent  : 'dashboard',
+            title     : confirmations[action].title,
+            message   : confirmations[action].message,
+            onConfirm : function() { executeBomCacheAction(action); }
+        });
+    } else executeBomCacheAction(action, file);
+
+}
+function executeBomCacheAction(action, file) {
+
+    $.ajax({
+        url         : '/monitoring/api/bom-cache/' + action,
+        method      : 'POST',
+        contentType : 'application/json',
+        data        : JSON.stringify({ file : file })
+    }).done(function() {
+        bomCacheMessage = '';
+        loadBomCache();
+    }).fail(function(xhr) {
+        bomCacheMessage = (xhr.responseJSON && xhr.responseJSON.error) ? xhr.responseJSON.error : 'The request failed.';
+        loadBomCache();
+    });
+ 
+}
+
+
+
+/* ------------------------------------------------------------------------------
     DETAIL PANEL - SESSIONS / MEMORY / STORAGE
    ------------------------------------------------------------------------------ */
 // function openDetail(target) {
@@ -1206,6 +1496,19 @@ function formatBytes(bytes) {
     let index = Math.floor(Math.log(bytes) / Math.log(1024));
 
     return (bytes / Math.pow(1024, index)).toFixed(1) + ' ' + units[index];
+
+}
+function formatProcessTime(seconds) {
+
+    // 'm:ss' or 'h:mm:ss', same format as the processing times in the server console
+
+    seconds = Math.max(0, Math.round(seconds));
+
+    let h = Math.floor(seconds / 3600);
+    let m = Math.floor((seconds % 3600) / 60);
+    let s = seconds % 60;
+
+    return (h > 0) ? h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') : m + ':' + String(s).padStart(2, '0');
 
 }
 function formatDuration(seconds) {
