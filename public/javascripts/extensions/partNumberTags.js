@@ -2441,9 +2441,28 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
                 event.preventDefault();
                 event.stopPropagation();
 
+                const instances =
+                    [...group.instances];
+
+                const sources =
+                    new Set(group.sources);
+
                 this.removeGroup(
                     group.key
                 );
+
+                /*
+                 * Let the host application react,
+                 * e.g. to hide the tagged geometry.
+                 */
+                this.viewer.dispatchEvent({
+                    type:
+                        "partNumberTagClicked",
+                    partNumber:
+                        group.partNumber,
+                    instances,
+                    sources
+                });
             }
         );
 
