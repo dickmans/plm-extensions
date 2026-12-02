@@ -305,6 +305,8 @@ function insertCreate(workspaceNames, workspaceIds, params) {
 
     $('#' + id + '-content').addClass(settings[id].layout).addClass('sections');
 
+    genPanelFooterMessage(id);
+
     if(settings[id].cancelButton) {
         genPanelFooterActionButton(id, 'cancel', {
 
@@ -9153,12 +9155,10 @@ function insertItemSummary(link, params) {
     // settings[id] = getPanelSettings('insertItemSummary', params, {}, [
     //     [ 'link', link ],
     //     [ 'className'       , ''    ],
-    //     [ 'contents'        , [ { type : 'details', params : { id : 'item-section-details' } } ] ],
     //     [ 'statesColors'    , []    ],
     //     [ 'surfaceLevel'    , null  ],
     //     [ 'toggleBodyClass' , ''    ],
     //     [ 'onClickClose'    , function(id, link) { } ],
-    //     [ 'afterCloning'    , function(id, link) { console.log('New item link : ' + link ); } ]
     // ]);
 
     settings[id].wsId         = link.split('/')[4];
@@ -9227,10 +9227,11 @@ function insertItemSummary(link, params) {
        elemItemSummary.html('');
        elemItemContent.html('');
 
-    genPanelBookmarkButton (id);
-    genPanelCloneButton    (id);
-    genPanelOpenInPLMButton(id);
-    genPanelReloadButton   (id);
+    genPanelBookmarkButton  (id);
+    genPanelCloneButton     (id);
+    genPanelOpenInPLMButton (id);
+    genPanelReloadButton    (id);
+    genPanelMaximizeMinimize(id);
 
     if(settings[id].workflowActions) {
         if(elemItemWorkflowActions.length === 0) {

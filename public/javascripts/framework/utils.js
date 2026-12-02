@@ -1839,6 +1839,52 @@ function getMatchingContentSurfaceLevels(parentLevel) {
 }
 
 
+// Details Panel button and functionality
+function insertDetailsPanelToggle({
+    label = 'Details Panel', 
+    title = 'Toggle Details panel on/off',
+    on    = false,
+    insertBefore = null
+}) {
+
+    let elemToggle = $('#toggle-details');
+
+    if(elemToggle.length > 0) return;
+
+    elemToggle = $('<div></div>')
+        .addClass('button')
+        .addClass('with-toggle')
+        .attr('title', title)
+        .html(label)
+        .click(function() {
+            $(this).toggleClass('toggle-on').toggleClass('toggle-off');
+            $('body').toggleClass('no-details');
+        });
+
+    if(on) elemToggle.addClass('toggle-on'); else elemToggle.addClass('toggle-off');
+
+    if(insertBefore == null) elemToggle.insertBefore($('#header-avatar'));
+
+}
+function detailsPanelUpdateRequired(link, unhide) {
+
+    unhide = unhide || false;
+
+    if(unhide) {
+        $('#toggle-details.toggle-off').click();
+        return true;
+    } else if($('#toggle-details').hasClass('toggle-off')) return false;
+    
+    if(link === $('#toggle-details').attr('data-link')) return false;
+    
+    $('#toggle-details').attr('data-link') = link;
+
+    return true;
+
+}
+
+
+
 // Panel Header collapse / expand
 function togglePanelHeader(elemClicked) {
 
@@ -2708,6 +2754,27 @@ function panelToggleSearchMode(id, elemClicked) {
     filterPanelContent(id);
 
 }
+function genPanelMaximizeMinimize(id) {
+
+    if(!settings[id].maximizeMinimize) return;
+
+    let elemToolbar = genPanelToolbar(id, 'controls');
+
+    let elemToggle = $('<div></div>').appendTo(elemToolbar)
+        .addClass('button')
+        .addClass('icon')
+        .addClass('icon-maximize')
+        .attr('id', id + '-maximize-minimize')
+        .click(function() {
+            $(this).toggleClass('icon-maximize').toggleClass('icon-minimize');
+            $('body').toggleClass(id + '-maximized').toggleClass(id + '-minimized');
+        });
+
+    $('body').addClass(id + '-minimized');
+
+    return elemToggle;
+
+}
 function genPanelResizeButton(id) {
 
     if(settings[id].contentSizes.length === 0) return;
@@ -3024,6 +3091,19 @@ function genPanelContentTileDetails(items, details) {
             }
         }
     }
+
+}
+function genPanelFooterMessage(id) {
+
+    if(isBlank(settings[id].footerMessage)) return;
+
+    let elemToolbar = genPanelToolbar(id, 'footer');
+
+    let elemMessage = $('<div></div>').appendTo(elemToolbar)
+        .addClass('panel-footer-message')
+        .html(settings[id].footerMessage);
+
+    return elemMessage;
 
 }
 function genPanelFooterActionButton(id, suffix, params, callback) {
@@ -4258,7 +4338,6 @@ function genTreeRow(id, item) {
             else if(settings[id].openOnDblClick) openItemByLink($(this).attr('data-link'));
         });
 
-
     if(!isBlank(item.domProperties)) {
         for(domProperty of item.domProperties) {
             elemRow.attr('data-' + domProperty.key, domProperty.value);
@@ -4319,7 +4398,6 @@ function genTreeRow(id, item) {
     if( settings[id].treeShowQuantity) $('<span></span>').appendTo(elemRow).addClass('tree-quantity').html(bomQuantity);
 
     if(settings[id].editable) {
-        console.log('999');
         // elemFirstCol.children('.tree-descriptor').attr('contenteditable', true);
         // elemFirstCol.children('.tree-quantity').attr('contenteditable', true);
 

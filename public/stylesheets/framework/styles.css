@@ -2627,6 +2627,17 @@ and (max-device-width : 1900px)  {
     position        : absolute;
     right           : 0px;
     bottom          : 0px;
+    left            : 0px;
+}
+.panel-footer-message {
+    align-items  : center;
+    display      : flex;
+    flex-grow    : 1;
+    font-size    : 12px;
+    height       : 34px;
+    line-height  : 16px;
+    margin-right : 32px;
+    opacity      : 0.8;
 }
 
 .panel-pagination-controls {

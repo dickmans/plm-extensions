@@ -1179,6 +1179,12 @@ const registry = {
                 default     : false,
                 type        : 'boolean',
             },            
+            maximizeMinimize : {
+                title       : 'Maximize Minimize',
+                description : 'Adds toggle to maximize/minimize the panel',
+                default     : false,
+                type        : 'boolean',
+            },            
             hideHeader : {
                 title       : 'Hide Header',
                 description : 'Hides header',
@@ -1690,6 +1696,12 @@ const registry = {
                 title       : 'Create Button Title',
                 description : 'Title for Create Cancel button in the panel',
                 default     : 'Submit and create item',
+                type        : 'string'
+            },
+            footerMessage : {
+                title       : 'Footer Message',
+                description : 'Message text being displayed to the left in the dialog footer',
+                default     : '',
                 type        : 'string'
             },
             cancelButton : {
