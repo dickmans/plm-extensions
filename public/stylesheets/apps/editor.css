@@ -62,7 +62,7 @@
 body.no-navigator #tree { left : calc(-1px - var(--width-tree) - (2 * var(--border-h)));; }
 body.no-navigator #editor { left : 0px; }
 
-body.no-advanced-mode .editor-item-advanced { display : none; }
+body.no-advanced-mode .editor-item-advanced { display : none !important; }
 
 body.no-side #editor { right : calc(var(--width-pins) + var(--width-add) + (3 * var(--border-h))); }
 body.no-side #side   { top   : 100%; }
@@ -617,10 +617,11 @@ body.landing #header-toolbar > .button { display : none; }
 #editor.min-max .editor-item-contents { 
     position : absolute;
     top      : 40px;
-    right    : 0px;
+    right    : 500px;
     bottom   : 0px;
     left     : 0px;
-  }
+}
+.no-advanced-mode #editor.min-max .editor-item-contents { right : 0px; }
 #editor.min-max .editor-item-description { 
     position : absolute;
     top      : 0px;
@@ -636,12 +637,20 @@ body.landing #header-toolbar > .button { display : none; }
     left     : 0px;
 }
 #editor.min-max .rte-toolbar { 
-
     position : absolute;
     bottom   : 0px;
     right    : 0px;
     left     : 0px;
 }
+#editor.min-max .editor-item-advanced { 
+    display   : flex;
+    position  : absolute;
+    top       : 40px;
+    right     : 0px;
+    bottom    : 0px;
+    width     : 500px;
+    flex-direction : column;
+  }
 #editor.min-max .editor-item-insert-next { 
     display : none !important; 
 }
