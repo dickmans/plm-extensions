@@ -2782,9 +2782,8 @@ exports.applications = {
 
             headerLabelTasks    : 'My Work List',
             columnsExTasks      : [ 'State Set On', 'State Set By', 'State' ],
-            workspacesInTasks   : [ 'Change Tasks', 'Change Requests', 'Change Orders', 'Problem Reports', 'Project Tasks' ],
+            workspacesInTasks   : [ 'Lean Change Orders', 'Change Tasks', 'Change Requests', 'Change Orders', 'Problem Reports', 'Project Tasks' ],
             expandSectionsTask  : [ 'Task Details', 'Header', 'Details' ]
-
         }
 
     }
