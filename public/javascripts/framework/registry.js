@@ -2817,6 +2817,11 @@ function getPanelSettings(name, params, inputs) {
     const panelType = getRegistryPanelType(name);
     const link      = inputs.link || '';
     const id        = params.id || panelType.defaults.id;
+    const preserve  = [];
+
+    if(settings[id] != null) {
+        if(settings[id].hasOwnProperty('selectedTab')) preserve.push({key : 'selectedTab', value : settings[id].selectedTab});
+    }
 
     settings[id]                 = getRegistryPanelSettings(params, panelType, link);
     settings[id].load            = function() { window[name + 'Data'](id); }
@@ -2825,6 +2830,8 @@ function getPanelSettings(name, params, inputs) {
     settings[id].onClickItem     = params.onClickItem     || function(elemClicked) { }
     settings[id].onDblClickItem  = params.onDblClickItem  || null;
     settings[id].afterSave       = params.afterSave       || null;
+
+    for(let property of preserve) settings[id][property.key] = property.value;
 
     if(settings[id].contentSizes.length > 0) settings[id].contentSize = settings[id].contentSizes[0];
 
