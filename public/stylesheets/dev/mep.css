@@ -1,0 +1,611 @@
+:root {
+
+    --border-h         : 26px;
+    --border-v         : 18px;
+
+    --width-bookmarks : 380px;
+    --width-search    : 500px;   
+    
+    --height-viewer   : 340px;
+    --height-status   :  48px;
+
+    --width-dashboard : 800px;
+    --width-editor    : 680px;
+    --width-details   : 380px;
+
+    --height-dashboard-counters   : 192px;
+    --height-dashboard-comparison :  94px;
+
+}
+
+
+
+/*  LANDING PAGE */
+/* ----------------------------------------------------------------------------- */
+#bookmarks,
+#views,
+#search {
+    border-width : calc(2 * var(--border-v)) calc(2 * var(--border-h));
+}
+#bookmarks { width : var(--width-bookmarks); }
+#views     { 
+    left  : calc(var(--width-bookmarks) + (4 * var(--border-h))); 
+    right : calc(var(--width-search)    + (4 * var(--border-h))); 
+}
+#search    { width : var(--width-search); }
+
+
+
+/*  MASTER LAYOUT */
+/* ----------------------------------------------------------------------------- */
+#mcad,
+#mcad-status,
+#ecad,
+#ecad-status,
+#dashboard,
+#editor,
+#details { border-width : var(--border-v) var(--border-h); }
+.viewer { 
+    height : var(--height-viewer);
+    right  : calc(var(--width-dashboard) + (3 * var(--border-h)));
+}
+#mcad,
+#mcad-status { 
+    width : calc(((100% - var(--width-dashboard) - (3 * var(--border-h))) / 2) - (1.5 * var(--border-h)));
+}
+#mcad {
+    top : calc(var(--height-viewer)); 
+}
+#mcad-status { 
+    height : var(--height-status);
+    top    : unset;
+}
+#ecad,
+#ecad-status {
+    right : calc(var(--width-dashboard) + (3 * var(--border-h)));
+    width : calc(((100% - var(--width-dashboard) - (3 * var(--border-h))) / 2) - (1.5 * var(--border-h)));
+}
+#ecad {
+    top : calc(var(--height-viewer)); 
+}
+#dashboard {
+    border-width : calc(1.5 * var(--border-v)) calc(1.5 * var(--border-h)) var(--border-v);
+    width        : var(--width-dashboard);
+}
+#editor {
+    width : var(--width-dashboard);
+}
+
+
+
+/*  DASHBOARD */
+/* ----------------------------------------------------------------------------- */
+#dashboard > div  {
+    transition : all ease 0.2s;
+}
+#dashboard-counters {
+    height : var(--height-dashboard-counters);
+}
+#dashboard.counters-all {
+    --height-dashboard-counters : 322px;
+}
+#dashboard-counters-content { 
+    grid-template-columns : 1fr 1fr 1fr 1fr 1fr 1fr; 
+    display : grid;
+    gap     : 6px;
+}
+.dashboard-counter {
+    border-radius  : 6px;
+    cursor         : pointer;
+    display        : flex;
+    flex-direction : column;
+    gap            : 4px;
+    height         : 44px;
+    padding        : 8px 16px;
+    text-align     : center;
+    flex           : 1;
+}
+.dashboard-counter-numbers {
+    display     : flex;
+    font-size   : 14px;
+    font-weight : 700;
+    gap         : 4px;
+    line-height : 18px;
+    justify-content : center;
+}
+.dashboard-counter-bar {
+    background : var(--color-surface-level-3);
+    max-height : 2px;
+    min-height : 2px;
+    height     : 2px;
+}
+.dashboard-counter-bar.match { background : var(--color-status-green); }
+.dashboard-counter-bar.diff  { background : var(--color-status-red  ); }
+.dashboard-counter-name {
+    font-size     : 10px;
+    line-height   : 14px;
+    padding       : 0px 2px;
+    overflow      : hidden;
+    text-overflow : ellipsis;
+    white-space   :  nowrap;
+}
+#dashboard-comparison {
+    height   : var(--height-dashboard-comparison);
+    position : absolute;
+    top      : calc(var(--height-dashboard-counters) + (1.5 * var(--border-h)));
+    right    : 0px;
+    left     : 0px;
+}
+#dashboard-comparison.extended {
+    height : unset;
+    bottom : 0px;
+}
+#dashboard-processes { 
+    top        : calc(var(--height-dashboard-counters) + var(--height-dashboard-comparison) + (3 * var(--border-h)));
+}
+#dashboard-processes.invisible {
+    top : calc(100% + 120px);
+}
+.dashboard-processes-maximized #dashboard-counters,
+.dashboard-processes-maximized #dashboard-comparison { display : none; }
+.dashboard-processes-maximized #dashboard-processes  { top : 0px; }
+
+
+
+
+
+
+
+
+
+
+
+
+/* #ecad-bom { width : var(--width-ecad); right : calc(var(--width-details) + (1 * var(--border-h))); top : 0px; } */
+#ecad-files    { width : var(--width-ecad); right : calc(var(--width-details) + (1 * var(--border-h))); bottom : 0px; top : unset; }
+/* .viewer {
+    top    : 0px;
+    right  : calc(var(--width-ecad) + var(--width-details) + (3 * var(--border-h)));
+    bottom : 60%;
+    left   : calc(var(--width-mcad) + (2 * var(--border-h)));
+} */
+#alignment {
+    top : 40%;
+}
+/* .viewer, */
+#alignment {
+    right  : calc(var(--width-ecad) + var(--width-details) + (3 * var(--border-h)));
+    left   : calc(var(--width-mcad) + (2 * var(--border-h)));
+}
+
+
+
+
+
+/* #ecad-bom   { bottom : var(--height-ecad-files); } */
+#ecad-files { height : var(--height-ecad-files); }
+
+
+
+
+
+#ecad-files {
+    display : none;
+    left   : calc(860px + (0 * var(--border-h)));
+    top : 0px;
+    height : calc(var(--height-viewer) -  (1 * var(--border-h)));
+    width : calc(var(--width-ecad) - 860px + var(--width-mcad) + (1 * var(--border-h)));
+}
+
+
+
+.edit-mode #mcad,
+.edit-mode #ecad-bom { bottom : 68px; }
+
+#mcad-comparison,
+#ecad-comparison {
+    display : flex;
+    position : absolute;
+    bottom : 0px;
+    height : 68px;
+    padding : 6px 12px;
+}
+#mcad-comparison {
+    left : 0px;
+    width : var(--width-mcad);
+}
+#ecad-comparison {
+    left : var(--width-mcad);
+    width : var(--width-ecad);
+}
+
+#mcad-mcad-sync,
+#ecad-bom-grouping-clear { display : none; }
+
+
+
+#results {
+    
+    top          : 0px;
+    bottom       : 0px;
+    left         : 0px;  
+    right        : 0px;
+}
+
+#details {
+    border-width : var(--border-v) var(--border-h) var(--border-v) var(--border-h);
+    top          : 0px;
+    bottom       : 0px;
+    right        : 0px;
+    width        : var(--width-details);
+}
+
+/* #alignment {
+    border-width : var(--border-v) var(--border-h);
+    top          : 40%;
+    right        : calc(var(--width-ecad) + (2 * var(--border-h)));
+    left         : calc(var(--width-bom) + var(--width-details) + (3 * var(--border-h)));
+    bottom       : 0px;
+} */
+#grids {
+    position : absolute;
+    top      : 58px;
+    right    : 0px;
+    left     : 0px;
+    bottom   : 0px;
+}
+#mcad-sync {
+    height : 592px;
+    left   : calc(50% - 600px);
+    top    : calc(50% - 320px);
+    width  : 1200px;
+}
+
+.no-mcad #mcad   { left : calc(-1px - var(--width-mcad) - (2 * var(--border-h))); }
+.no-mcad .viewer,
+.no-mcad #alignment { left : 0px; }
+
+.no-ecad .viewer,
+.no-ecad #alignment { right : calc(var(--width-details) + (2 * var(--border-h))); }
+.no-ecad #ecad-bom      { right : calc(-1px - var(--width-ecad) - (2 * var(--border-h))); }
+/* .no-ecad #mcad-sync { height : 542px; top : calc(50% - 300px);} */
+
+
+/* .no-details .viewer, */
+.no-details #alignment { right : calc(var(--width-ecad) + (2 * var(--border-h))); }
+.no-details #ecad-bom,
+.no-details #ecad-files  { right : 0px; }
+.no-details #details   { right : calc(-1px - var(--width-details) - (2 * var(--border-h))); }
+
+.no-ecad.no-details .viewer,
+.no-ecad.no-details #alignment { right : 0px; }
+.no-ecad.no-details #ecad-bom      { right : calc(-1px - var(--width-ecad) - (2 * var(--border-h))); }
+
+/* .no-bom .viewer,
+.no-bom #alignment { left : calc(var(--width-details) + (2 * var(--border-h))); }
+.no-bom #bom      { left : calc(-1px - var(--width-bom) - (2 * var(--border-h))); }
+.no-bom #details  { left : 0px; border-left-width : var(--border-h); }
+
+.no-ecad-bom .viewer,
+.no-ecad-bom #alignment { right : 0px; }
+.no-ecad-bom #ecad  { right : calc(-1px - var(--width-ecad) - (2 * var(--border-h))); }
+
+
+
+
+.no-details .viewer   { left : calc(var(--width-bom) + (2 * var(--border-h)));}
+.no-details #alignment { left : calc(var(--width-bom) + (2 * var(--border-h)));}
+
+.no-bom.no-details .viewer,
+.no-bom.no-details #alignment {
+    left : 0px;
+}
+.no-bom.no-details #bom { left : calc(-1px - var(--width-bom) - (2 * var(--border-h))); } */
+
+.screen-landing #main,
+.screen-landing #header-subtitle,
+.screen-landing #header-toolbar .button { display : none; }
+.screen-main #landing { display : none; }
+
+/* .panel-actions .with-toggle::after { line-height : 36px; } */
+.panel-actions {
+    justify-content: right;
+}
+
+
+
+/*  DASHBOARD */
+/* ----------------------------------------------------------------------------- */
+
+
+
+
+.report-bars {
+    display : flex;
+    gap : 6px;
+}
+.report-bar {
+    display : flex;
+    border-bottom : 4px solid green;
+    flex : 1;
+    justify-content: space-between;
+}
+.report-bar .value { font-weight : 800; }
+
+
+.comparison { display : flex; gap : 16px; background : var(--color-surface-level-2);
+    padding : 1px 1px 1px 6px;
+}
+.comparison-label {
+    font-size : 12px;
+    max-width : 140px;
+    min-width : 140px;
+    width : 140px;
+    overflow : hidden;
+    text-overflow: ellipsis;
+    white-space : nowrap;
+    padding-left : 6px;
+}
+.comparison-bars {
+    flex : 1;
+}
+#comparison-types { margin-top : 16px; 
+    display : flex;
+    flex-direction : column;
+    gap : 4px;
+}
+.comparison .button .label { font-size : 8px; }
+/* .comparison .button .value { font-size : 8px; } */
+
+
+
+.report-bar.missing  { border-bottom-color : var(--color-status-red); }
+.report-bar.missingM { border-bottom-color : var(--color-status-red); }
+.report-bar.quantity { border-bottom-color : var(--color-status-yellow); }
+.report-bar.revision { border-bottom-color : var(--color-status-yellow); }
+.report-bar.matching { border-bottom-color : var(--color-status-green); }
+.report-bar.missingE { border-bottom-color : var(--color-status-red); }
+
+
+
+/*  MCAD Tree */
+/* ----------------------------------------------------------------------------- */
+.tree-column-revision {
+    max-width : 28px;
+    min-width : 28px;
+    width     : 28px;
+} 
+.tree-column-quantity {
+    max-width : 40px;
+    min-width : 40px;
+    width     : 40px;
+} 
+.tree-column-icon {
+    text-align : center;
+    max-width  : 16px;
+    min-width  : 16px;
+    width      : 16px;
+        font-size      : 22px;
+    line-height    : 34px;
+}
+
+
+/*  ALIGNMENT TABS */
+/* ----------------------------------------------------------------------------- */
+#tabs > div {
+    display     : flex;
+    font-size   : 14px;
+    gap         : 8px;
+    height      : 40px;
+    line-height : 38px;
+    justify-content : center;
+}
+#tabs .icon {
+    line-height : 36px;
+} 
+.tab-counter {
+    font-size     : 10px;
+    font-weight   : 700;
+    border-radius : 4px;
+    position      : relative;
+    top           : 7px;
+    text-align    : center;
+    max-width     : var(--width-counter);
+    min-width     : var(--width-counter);
+    width         : var(--width-counter);
+    max-height    : var(--height-counter);
+    min-height    : var(--height-counter);
+    height        : var(--height-counter);
+    line-height   : var(--height-counter);
+}
+
+
+
+/*  ALIGNMENT GRIDS */
+/* ----------------------------------------------------------------------------- */
+table.row-hovering tr.highlighted:hover td.content-item-check-box,
+table.row-hovering tbody tr.highlighted:hover td.content-item-check-box,
+tr.highlighted > td.content-item-check-box {
+    background   : var(--color-status-red) !important;
+}
+#grids .panel-actions {
+    justify-content : end;
+}
+#grids .field-id-SOURCE {
+    max-width : 20px;
+    min-width : 20px;
+    width     : 20px;
+}
+#grids .column-NUMBER {
+    max-width : 140px;
+    min-width : 140px;
+    width     : 140px;
+}
+#grids .column-SERIAL {
+    max-width : 140px;
+    min-width : 140px;
+    width     : 140px;
+}
+#grids .column-INSTALLATION_DATE {
+    max-width : 106px;
+    min-width : 106px;
+    width     : 106px;
+}
+#grids .column-INSTANCE_ID {
+    display : none;
+}
+.panel-action-remove {
+    order : -2;
+}
+.panel-action-clone {
+    order : -1;
+}
+td.sync-status { 
+    display : flex;
+}
+.sync-actions {
+    display      : flex;
+    gap          : 2px;
+    padding-left : 12px;
+}
+.sync-actions > .button {
+    height : 23px;
+    line-height : 23px !important;
+    margin-top : 3px;
+    padding-top : 0px;
+    padding-bottom : 0px;
+    font-size : 12px;
+    min-width : unset;
+}
+.sync-actions > .button.icon {
+    font-size : 20px;
+}
+.no-bom-sync .sync-status {
+    display : none;
+}
+.match-stop {
+    display : none;
+}
+.sync-actions > div {
+    max-width : 36px;
+    min-width : 36px;
+    width     : 36px;
+}
+.selected-for-mapping .match-stop {
+    display : block;
+}
+.selected-for-mapping .match-start {
+    display : none;
+}
+.match-select {
+    display : none;
+}
+.mapping-start .match-select {
+    display : block;
+}
+
+th.field-id-SOURCE span::before {
+    line-height : 38px;
+    font-size   : 15px;
+}
+
+.field-id-ID {
+    max-width : 28px;
+    min-width : 28px;
+    width     : 20px;
+}
+.field-id-TAG {
+    max-width : 40px;
+    min-width : 40px;
+    width     : 40px;
+}
+.field-id-PART_NUMBER {
+    max-width : 90px;
+    min-width : 90px;
+    width     : 90px;
+}
+.field-id-TITLE {
+    max-width : 150px;
+    min-width : 150px;
+    width     : 150px;
+}
+
+
+
+/*  BOM MATCH COLUMN */
+/* ----------------------------------------------------------------------------- */
+.bom-match-icons {
+    display : flex;
+    gap     : 4px;
+}
+.bom-match-icon::before {
+    font-size   : 16px;
+    line-height : 24px;
+}
+.no-mcad-match       .bom-match-icon.mechanical::before,
+.no-ecad-match       .bom-match-icon.electrical::before { content : '\e644'; color: var(--color-status-red); }
+.mcad-match          .bom-match-icon.mechanical::before,
+.ecad-match          .bom-match-icon.electrical::before { content : '\e5ca'; color: var(--color-status-yellow); }
+.mcad-instance-match .bom-match-icon.mechanical::before,
+.ecad-tag-match      .bom-match-icon.electrical::before { content : '\e877'; color: var(--color-status-green); }
+
+
+
+/*  MCAD SYNC DIALOG */
+/* ----------------------------------------------------------------------------- */
+#mcad-sync .dialog-content {
+    overflow : hidden;
+}
+th.sync-column {
+    padding : 12px;
+    border-bottom : 4px solid var(--color-surface-level-1);
+
+}
+.sync-column {
+    border-left : 10px solid var(--color-surface-level-1);
+    text-align  : center;
+}
+#mcad-sync-throw > th:first-of-type {
+    background  : none;
+    border-left : none;
+    width       : 460px;
+}
+.sync-icon {
+    background    : var(--color-surface-level-3) !important;
+    padding-right : 0px;
+    padding-left  : 0px;
+    max-width     : 42px;
+    min-width     : 42px;
+    width         : 42px;
+    text-align    : center;
+}
+.sync-icon .icon {
+    font-size   : 22px;
+    font-weight : 200;
+    line-height : 36px;
+}
+#mcad-sync td {
+    border-bottom-color : var(--color-surface-level-1);
+    line-height         : 24px;
+}
+#mcad-sync-message {
+    padding : 28px 56px 0px;
+}
+#mcad-sync.no-changes #mcad-sync-review-changes,
+#mcad-sync.no-changes #mcad-sync-save {
+    display : none;
+}
+#mcad-sync.review-changes #mcad-sync-no-changes {
+    display : none;
+}
+
+
+
+/*  ECAD PANEL */
+/* ----------------------------------------------------------------------------- */
+#ecad-bom .content-item.status-e-only  > td.ecad-sync-status-column { background : var(--color-surface-level-3) !important; }
+#ecad-bom .content-item.status-missing > td.ecad-sync-status-column { background : var(--color-status-red     ) !important; }
+#ecad-bom .content-item.status-mapped  > td.ecad-sync-status-column { background : var(--color-status-yellow  ) !important; }
+#ecad-bom .content-item.status-match   > td.ecad-sync-status-column { background : var(--color-status-green   ) !important; }
+#ecad-bom .table-group  > td { background : var(--color-surface-level-3) !important; }
+#ecad-bom .content-item > td { background : var(--color-surface-level-1) !important; }
