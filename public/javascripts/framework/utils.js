@@ -12739,7 +12739,10 @@ function appendImageFromCache(elemParent, panelSettings, params, onclick) {
     
     if(isBlank(params)) return;
     if(isBlank(params.replace)) params.replace = true;
-    if(isBlank(params.link   )) params.link    = '/plm'; else if(params.link.indexOf('@') > -1) return;
+
+    params.link = params.link || '';
+
+    if(params.link.indexOf('@') > -1) return; 
 
     if(elemParent.children().length === 0) {
     

@@ -1991,6 +1991,8 @@ exports.applications = {
             settings     : false,
             fullscreen   : true,
             markup       : false,
+            tags         : true,
+            listViews    : true,
             hide         : true,
             ghosting     : true,
             highlight    : true,
