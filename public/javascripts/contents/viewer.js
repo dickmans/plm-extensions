@@ -12,6 +12,7 @@ const colorModelHighlighted = new THREE.Vector4(0.9, 0.1, 0.1, 0.5);
 const colorModelBoundingBox = new THREE.Vector4(1.0, 0.85, 0.0, 0.8);
 
 const boundingBoxTagSource  = 'boundingBox';
+const selectModelsTagSource = 'selectModels';
 
 const vectorRange = [ 
     new THREE.Vector4(206/255, 101/255, 101/255, 0.8),
@@ -1117,6 +1118,7 @@ function viewerSelectModels(partNumbers, params) {
     let resetColors = params.resetColors ?? true;  // Reset colors of all componente before highlighting the partNumber(s)
     let keepHidden  = params.keepHidden  ?? true;  // Keep selectively hidden components hidden
     let usePath     = params.usePath     ?? false; // If list of paths is provided instead of part numbers
+    let showTags    = params.showTags    ?? false; // Display part number tags of the selected component(s) using the custom extension PartNumberTags
     let color       = colorModelSelected;
 
     if(!common.viewer.cachInstances) usePath = false;
@@ -1131,7 +1133,8 @@ function viewerSelectModels(partNumbers, params) {
         updateHiddenInstancesList(viewerInstance);
     }
 
-    let dbIds = [];
+    let dbIds    = [];
+    let tagDbIds = {};  // One dbId per part number, the extension tags all instances sharing the part number
     
     if(isolate)     viewer.hideAll();
     if(resetColors) viewer.clearThemingColors();
@@ -1146,6 +1149,7 @@ function viewerSelectModels(partNumbers, params) {
             partNumber = partNumber.split('|').pop();
             if(instanceNumber === partNumber) {
                 dbIds.push(dataInstance.dbId);
+                if(!tagDbIds.hasOwnProperty(dataInstance.partNumber)) tagDbIds[dataInstance.partNumber] = dataInstance.dbId;
                 viewer.show(dataInstance.dbId);
                 isSelected = true;
                 if(highlight) viewer.setThemingColor(dataInstance.dbId, color, null, true );
@@ -1157,9 +1161,64 @@ function viewerSelectModels(partNumbers, params) {
     for(let hiddenInstance of viewerInstance.hiddenInstances) viewer.hide(hiddenInstance.dbId);
 
     viewerSetGhosting(viewerInstance, ghosting);
-    if(fitToView) viewer.fitToView(dbIds);
+    if(fitToView) fitToInstances(viewerInstance, dbIds);
+
+    if(showTags) insertSelectionTags(viewerInstance, Object.values(tagDbIds));
+    else         deleteSelectionTags(viewerInstance);
 
     viewerInstance.disableSelectEvent = false;
+
+}
+function fitToInstances(viewerInstance, dbIds) {
+
+    // Frame the union of the current world bounds of all given nodes (assemblies included),
+    // instead of relying on viewer.fitToView() which can misjudge the bounds of assemblies
+
+    let viewer       = viewerInstance.viewer;
+    let tree         = viewer.model.getInstanceTree();
+    let fragmentList = viewer.model.getFragmentList();
+    let bounds       = new THREE.Box3();
+    let fragmentBox  = new THREE.Box3();
+
+    if(tree && fragmentList) {
+        for(let dbId of dbIds) {
+            tree.enumNodeFragments(dbId, function(fragId) {
+                fragmentList.getWorldBounds(fragId, fragmentBox);
+                bounds.union(fragmentBox);
+            }, true);
+        }
+    }
+
+    if(bounds.isEmpty()) viewer.fitToView(dbIds);
+    else                 viewer.navigation.fitBounds(false, bounds);
+
+}
+async function insertSelectionTags(viewerInstance, dbIds) {
+
+    // Part number tags of viewerSelectModels (custom extension PartNumberTags), managed by a source of their own
+    // to not interfere with tags inserted by other features, e.g. the bounding box mode
+
+    let viewer        = viewerInstance.viewer;
+    let extensionTags = await viewer.loadExtension('PartNumberTags');
+
+    if(!extensionTags) return;
+
+    extensionTags.clearTagsBySource(selectModelsTagSource);
+
+    for(let dbId of dbIds) {
+        await extensionTags.insertTagForComponent(viewer.model, dbId, { source : selectModelsTagSource, includeOffscreen : true });
+    }
+
+    // New tags are only positioned by the extension on camera changes, so trigger the layout explicitly
+    extensionTags.layout();
+    requestAnimationFrame(function() { extensionTags.layout(); });
+
+}
+function deleteSelectionTags(viewerInstance) {
+
+    let extensionTags = viewerInstance.viewer.getExtension('PartNumberTags');
+
+    if(extensionTags) extensionTags.clearTagsBySource(selectModelsTagSource);
 
 }
 function viewerSelectAll(params) {
@@ -1179,6 +1238,7 @@ function viewerSelectAll(params) {
 
     viewerInstance.disableSelectEvent = true;
     viewer.showAll();
+    deleteSelectionTags(viewerInstance);
 
     if(!keepHidden) {
         viewerInstance.hiddenInstances = [];
@@ -1336,6 +1396,7 @@ function viewerResetSelection(params) {
 
     if(showAll) viewer.showAll();
     viewer.clearSelection();
+    deleteSelectionTags(viewerInstance);
 
     if(keepHidden) {
         for(let instance of viewerInstance.hiddenInstances) {

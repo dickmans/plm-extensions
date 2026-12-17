@@ -157,7 +157,8 @@ function onClickBOMItem(elemClicked) {
         viewerSelectModel(partNumber, {
             isolate   : true,
             ghosting  : true,
-            highlight : true
+            highlight : true,
+            showTags  : true
         });
 
         if(isBlank(modelId)) insertDetails(link, paramsDetails, wsConfig);

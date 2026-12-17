@@ -936,8 +936,9 @@ function redrawBOM(idBOM, idViewer) {
     let elemTableLeft = $('#' + idBOM + '-table');
         elemTableLeft.html('');
 
-    genBOMHeaders(idBOM, elemTableLeft);  
-    genBOMRows(idBOM, elemTableLeft, settings[idBOM].bomPartsList);
+    genBOMHeaders(idBOM, elemTableLeft);
+     genTreeTBody(idBOM, elemTableLeft);
+      genTreeRows(idBOM, null, settings[idBOM].bomPartsList);
 
     viewerResetSelection({ id : idViewer });
 

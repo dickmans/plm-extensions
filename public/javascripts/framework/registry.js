@@ -533,11 +533,11 @@ const registry = {
                 ],
                 additional : [
                     'addButtonLabel',
-                    'bomViewSelector', 'charts', 'standardCharts', 
+                    'bomViewSelector', 'charts', 'standardCharts', 'compareRefDesAgainst',
                     'downloadFiles', 'downloadFormats', 'downloadRequests', 'downloadPatterns',
                     'dragable', 'onDragStart', 'onDragEnd',
                     'dropable', 'onDragEnter', 'onDragOver', 'onDragLeave', 'onDrop',
-                    'editable', 'editStructure', 'endItemFieldId', 'endItemFieldValue', 
+                    'editable', 'editStructure', 'expandRefDes',
                     'goThere',
                     'hideDescriptor', 'hideDescriptorRev', 'hideChildren', 'hideItems', 'hideTreeNumber', 'hideTreeHeader', 'hideTreeColumns', 
                     'multiSelect',
@@ -574,8 +574,11 @@ const registry = {
                     'selectItems'
                 ],
                 additional : [ 
+                    'bomViewSelector',
+                    'compareRefDesAgainst',
                     'dragable', 'onDragStart', 'onDragEnd',
                     'dropable', 'onDragEnter', 'onDragOver', 'onDragLeave', 'onDrop',  
+                    'expandRefDes',
                     'charts', 'standardCharts', 'filtering', 'grouping',
                     'hideParentNodes', 
                     'sorting',

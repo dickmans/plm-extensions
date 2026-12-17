@@ -1,0 +1,79 @@
+/* @theme onboarding */
+@import 'default';
+@import 'brand';
+
+section {
+  background     : var(--ad-white);
+  color          : var(--ad-black);
+  font-family    : var(--ad-font-body);
+  font-size      : 20px;
+  line-height    : 28px;
+  padding        : 28px 44px;
+  justify-content: flex-start;
+}
+
+/* Headings: Artifakt Legend Bold, sentence case as written in the Markdown */
+section h1, section h2, section h3 {
+  font-family : var(--ad-font-heading);
+  font-weight : 700;
+  color       : var(--ad-black);
+  border      : 0;
+}
+section h1 { font-size: 44px; line-height: 52px; margin: 0 0 16px; }
+section h2 { font-size: 32px; line-height: 40px; margin: 0 0 12px; }
+section h3 { font-size: 24px; line-height: 32px; margin: 0 0 12px; }
+
+section p, section ul, section ol { margin: 8px 0; }
+section li { margin: 0; }
+section a  { color: var(--ad-black); text-decoration: underline; }
+section strong { font-weight: 700; }
+
+/* Code */
+section code {
+  font-family   : var(--ad-font-code);
+  font-size     : 0.85em;
+  background    : var(--ad-warm-slate-100);
+  color         : var(--ad-black);
+  border-radius : var(--ad-radius-small);
+  padding       : 0 4px;
+}
+section pre {
+  font-size     : 12px;
+  line-height   : 16px;
+  background    : var(--ad-warm-slate-100);
+  border        : 1px solid var(--ad-warm-slate);
+  border-radius : var(--ad-radius-medium);
+  padding       : 8px 12px;
+  margin        : 8px 0;
+}
+section pre code { font-size: inherit; background: none; padding: 0; }
+section pre code [class^="hljs"] { color: var(--ad-black) !important; }
+section pre code .hljs-comment   { color: var(--ad-slate) !important; }
+
+/* Tables: structure stays square */
+section table { border-collapse: collapse; font-size: 13px; line-height: 20px; margin: 8px 0; }
+section th, section td { padding: 4px 8px; border: 1px solid var(--ad-slate-200); background: transparent; color: var(--ad-black); }
+section th { background: var(--ad-slate-100); font-weight: 700; text-align: left; }
+section tr, section tr:nth-child(2n) { background: transparent; }
+
+/* Callouts */
+section blockquote {
+  background    : var(--ad-warm-slate-100);
+  border        : 0;
+  border-radius : var(--ad-radius-medium);
+  color         : var(--ad-black);
+  font-size     : 17px;
+  line-height   : 24px;
+  padding       : 4px 16px;
+  margin        : 8px 0;
+}
+
+/* Title slides (every "#" heading): Autodesk Black with Autodesk White text */
+section:has(> h1) {
+  background     : var(--ad-black);
+  color          : var(--ad-white);
+  justify-content: center;
+}
+section:has(> h1) h1, section:has(> h1) strong, section:has(> h1) a { color: var(--ad-white); }
+section:has(> h1) h1 { font-size: 56px; line-height: 64px; }
+section:has(> h1) code { background: var(--ad-slate); color: var(--ad-white); }

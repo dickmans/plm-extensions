@@ -68,9 +68,6 @@ function insertAPSBOMData(id) {
 
 if(stopPanelContentUpdate(response, settings[id])) return;
 
-
-            console.log(response);
-
             settings[id].columns = [{
                 included : true,
                 displayName : 'Name',
@@ -86,7 +83,8 @@ if(stopPanelContentUpdate(response, settings[id])) return;
                 .addClass('fixed-header');    
                 
             genBOMHeaders(id, elemTable);    
-            genBOMRows(id, elemTable, response.data.bomPartsList);
+            genTreeTBody(id, elemTable)
+            genTreeRows(id, null, response.data.bomPartsList);
             genTreePath(id);
             enableTreeToggles(id);                
         

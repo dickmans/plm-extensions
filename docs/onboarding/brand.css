@@ -1,0 +1,32 @@
+/* @theme brand */
+/* ---------------------------------------------------------------------------------------------
+   Autodesk brand tokens, shared by the slides (theme.css) and the HTML pages (build-html.mjs).
+   Change a color or font here once, and both outputs follow.
+
+   Colors: primaries lead (Autodesk Black, Autodesk White), Hello Yellow only as a highlight on black.
+   Never place Hello Yellow on white (contrast 1.07:1). Secondary colors (Warm Slate, Slate) and their
+   approved tints carry hierarchy and separation. Tertiary colors are not used.
+
+   Fonts: Artifakt is licensed for Autodesk assets only. Do not commit font files to this repository.
+   The stacks below use Artifakt when it is installed on the viewer's machine and Arial otherwise.
+
+   Spacing and line heights in the files using these tokens are multiples of 4px.
+   --------------------------------------------------------------------------------------------- */
+:root {
+  --ad-black          : #000000;
+  --ad-white          : #FFFFFF;
+  --ad-yellow         : #FFFF00;
+
+  --ad-warm-slate     : #D5D5CB;
+  --ad-warm-slate-100 : #F5F5F0;
+  --ad-slate          : #666666;
+  --ad-slate-100      : #E8E8E8;
+  --ad-slate-200      : #C9C9C9;
+
+  --ad-font-body      : 'Artifakt Element', Arial, Helvetica, sans-serif;
+  --ad-font-heading   : 'Artifakt Legend', 'Artifakt Element', Arial, Helvetica, sans-serif;
+  --ad-font-code      : ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ad-radius-small   : 4px;
+  --ad-radius-medium  : 8px;
+}

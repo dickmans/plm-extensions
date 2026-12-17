@@ -1,0 +1,19 @@
+{
+  "name": "plm-extensions-onboarding",
+  "private": true,
+  "description": "Builds the onboarding guide as slides and as self-contained HTML pages. Not needed to run the server.",
+  "scripts": {
+    "build": "npm run build:slides && npm run build:html",
+    "build:slides": "marp --config marp.config.mjs --input-dir . --output dist/slides",
+    "build:html": "node build-html.mjs",
+    "build:html:small": "node build-html.mjs --online-images",
+    "present": "marp --config marp.config.mjs --server .",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "check:slides": "node check-slides.mjs"
+  },
+  "devDependencies": {
+    "@marp-team/marp-cli": "^4.0.0",
+    "markdown-it": "^14.0.0",
+    "puppeteer-core": "^25.19.0"
+  }
+}

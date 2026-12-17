@@ -449,7 +449,18 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
                     taggedByModel.set(instance.model, new Set());
                 }
 
-                taggedByModel.get(instance.model).add(instance.dbId);
+                const tagged = taggedByModel.get(instance.model);
+                const tree   = instance.model.getInstanceTree();
+
+                tagged.add(instance.dbId);
+
+                if (tree && tree.getChildCount(instance.dbId) !== 0) {
+                    tree.enumNodeChildren(
+                        instance.dbId,
+                        (childId) => tagged.add(childId),
+                        true
+                    );
+                }
             }
         }
 
@@ -897,7 +908,7 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
         ) {
             const dbIds =
                 await this
-                    .getVisibleLeafNodes(
+                    .getVisibleNodes(
                         model
                     );
 
@@ -1133,7 +1144,8 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
         model,
         selectedDbId,
         {
-            source = "external"
+            source = "external",
+            includeOffscreen = false
         } = {}
     ) {
         if (!model) {
@@ -1144,18 +1156,6 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
             model.getInstanceTree();
 
         if (!tree) {
-            return null;
-        }
-
-        /*
-         * Only leaf components may generate
-         * Part Number tags.
-         */
-        if (
-            tree.getChildCount(
-                selectedDbId
-            ) !== 0
-        ) {
             return null;
         }
 
@@ -1209,6 +1209,8 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
                 source
             );
 
+            existingGroup.includeOffscreen ||= includeOffscreen;
+
             await this
                 .refreshGroupInstances(
                     existingGroup
@@ -1227,7 +1229,8 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
             await this
                 .findVisibleInstancesByPartNumber(
                     model,
-                    partNumber
+                    partNumber,
+                    { includeOffscreen }
                 );
 
         if (!instances.length) {
@@ -1239,7 +1242,8 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
             partNumber,
             componentName,
             instances,
-            source
+            source,
+            includeOffscreen
         });
     }
 
@@ -1270,7 +1274,8 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
         componentName =
             "(Unnamed component)",
         instances = [],
-        source = "external"
+        source = "external",
+        includeOffscreen = false
     } = {}) {
         if (
             !model ||
@@ -1312,6 +1317,8 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
                 source
             );
 
+            group.includeOffscreen ||= includeOffscreen;
+
             group.componentName =
                 componentName ||
                 group.componentName;
@@ -1349,6 +1356,9 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
 
             instances:
                 [...instances],
+
+            /* Matching rules reused when the group is refreshed */
+            includeOffscreen,
 
             colorIndex,
             color,
@@ -1408,11 +1418,10 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
             of group.instances || []
         ) {
             try {
-                instance.model
-                    .setThemingColor(
-                        instance.dbId,
-                        null
-                    );
+                this.setInstanceColor(
+                    instance,
+                    null
+                );
             } catch (_) {
                 /*
                  * Model may already have been
@@ -1574,11 +1583,14 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
 
     async findVisibleInstancesByPartNumber(
         model,
-        targetPartNumber
+        targetPartNumber,
+        {
+            includeOffscreen = false
+        } = {}
     ) {
         const leafDbIds =
             await this
-                .getVisibleLeafNodes(
+                .getVisibleNodes(
                     model
                 );
 
@@ -1642,6 +1654,7 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
              * inside/intersecting the Viewer.
              */
             if (
+                !includeOffscreen &&
                 !this.isBoxInViewport(
                     box
                 )
@@ -1670,11 +1683,10 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
             const instance
             of group.instances
         ) {
-            instance.model
-                .setThemingColor(
-                    instance.dbId,
-                    null
-                );
+            this.setInstanceColor(
+                instance,
+                null
+            );
         }
 
         /*
@@ -1699,7 +1711,11 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
             await this
                 .findVisibleInstancesByPartNumber(
                     group.model,
-                    group.partNumber
+                    group.partNumber,
+                    {
+                        includeOffscreen:
+                            group.includeOffscreen
+                    }
                 );
 
         /*
@@ -1728,7 +1744,7 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
      * is isolated are explicitly excluded using
      * aggregate isolation information.
      */
-    getVisibleLeafNodes(model) {
+    getVisibleNodes(model) {
         return new Promise(
             (resolve, reject) => {
                 model.getObjectTree(
@@ -1752,13 +1768,10 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
                                  * Leaf components
                                  * only.
                                  */
-                                if (
+                                const isAssembly =
                                     tree.getChildCount(
                                         dbId
-                                    ) !== 0
-                                ) {
-                                    return;
-                                }
+                                    ) !== 0;
 
                                 /*
                                  * When isolation is
@@ -1772,14 +1785,21 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
                                  * count as visible
                                  * tag candidates.
                                  */
-                                if (
-                                    isolatedLeafIds &&
-                                    !isolatedLeafIds
-                                        .has(
-                                            dbId
-                                        )
-                                ) {
-                                    return;
+                                if (isolatedLeafIds) {
+                                    let isolated =
+                                        isolatedLeafIds.has(dbId);
+
+                                    if (isAssembly) {
+                                        tree.enumNodeChildren(
+                                            dbId,
+                                            (childId) => {
+                                                if (isolatedLeafIds.has(childId)) isolated = true;
+                                            },
+                                            true
+                                        );
+                                    }
+
+                                    if (!isolated) return;
                                 }
 
                                 if (
@@ -2553,6 +2573,17 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
         }
     }
 
+    /*
+     * Assemblies are themed including all of their children.
+     */
+    setInstanceColor(instance, color) {
+        instance.model.setThemingColor(
+            instance.dbId,
+            color,
+            true
+        );
+    }
+
     applyGroupColor(group) {
         this.scheduleDimUpdate();
 
@@ -2565,11 +2596,10 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
             const instance
             of group.instances
         ) {
-            instance.model
-                .setThemingColor(
-                    instance.dbId,
-                    group.color
-                );
+            this.setInstanceColor(
+                instance,
+                group.color
+            );
         }
 
         this.viewer.impl.invalidate(
@@ -2595,11 +2625,10 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
             const instance
             of group.instances
         ) {
-            instance.model
-                .setThemingColor(
-                    instance.dbId,
-                    null
-                );
+            this.setInstanceColor(
+                instance,
+                null
+            );
         }
 
         /*
@@ -3219,11 +3248,10 @@ class PartNumberTags extends Autodesk.Viewing.Extension {
                                 .setThemingColor ===
                                 "function"
                         ) {
-                            instance.model
-                                .setThemingColor(
-                                    instance.dbId,
-                                    null
-                                );
+                            this.setInstanceColor(
+                                instance,
+                                null
+                            );
                         }
                     } catch (error) {
                         /*
