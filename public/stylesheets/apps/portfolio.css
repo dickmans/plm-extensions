@@ -360,7 +360,7 @@
     top : 60px;
 }
 #summary-content .panel-controls {
-    display : none;
+    display : none !important;
 }
 #item-section-images-content img {
     object-fit : cover;
