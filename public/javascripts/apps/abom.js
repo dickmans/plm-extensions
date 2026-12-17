@@ -94,7 +94,7 @@ let contentsAssetItem = [{
 $(document).ready(function() {
 
     links.asset              = urlParameters.link;
-    wsAssetItems.workspaceId = config.assetItems.workspaceId || common.workspaceIds.assetItems;
+    wsAssetItems.workspaceId = config.assetItems.workspaceId || common.workspaceIds.serializedItems || common.workspaceIds.assetItems;
 
     $('#toggle-bom').html(config.bomLabel);
 
