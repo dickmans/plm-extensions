@@ -300,6 +300,7 @@
 .icon-flag::before              { content : '\f40f'; }
 .icon-flag-finish::before       { content : '\f06e'; }
 .icon-file::before              { content : '\e66d'; }
+.icon-files:before              { content : '\f562'; }
 .icon-filter::before            { content : '\e152'; }
 .icon-filter-alt::before        { content : '\ef4f'; font-variation-settings: 'FILL' 1 }
 .icon-filter-empty::before      { content : '\f703'; }
@@ -326,6 +327,7 @@
 .icon-horizontal-rule::before   { content : '\f108'; }
 .icon-home::before              { content : '\e88a'; }
 .icon-image::before             { content : '\e3f4'; }
+.icon-import::before            { content : '\f09b'; }
 .icon-important::before         { content : '\e82a'; }
 .icon-indent::before            { content : '\e23e'; }
 .icon-info::before              { content : '\e88e'; }
