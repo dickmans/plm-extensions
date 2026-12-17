@@ -3879,6 +3879,7 @@ function insertAttachmentsData(id, update) {
     }
 
     if(!update) elemContent.html(''); 
+    if(!update && !isTable) settings[id].tileFields = [];
     if(elemUpload.length > 0) elemUpload.addClass('disabled');
 
     let requests = [ $.get('/plm/attachments', params) ];
@@ -4050,6 +4051,27 @@ function insertAttachmentsData(id, update) {
                         .addClass('attachment-user')
                         .addClass('nowrap')
                         .html('<i class="icon icon-user filled"></i>' + attachment.created.user.title);
+
+                    if(!isTable) {
+
+                        let sections = (attachment.hasOwnProperty('relatedTabs')) ? 'Related Files' : '';
+                        let fileSize = Number(attachment.size);
+
+                        if(sections !== '') elemAttachment.attr('data-section', sections);
+
+                        setPanelTileViewValues(id, elemAttachment, [
+                            { fieldId : 'name'     , title : 'Name'      , value : attachment.name },
+                            { fieldId : 'type'     , title : 'Type'      , value : type },
+                            { fieldId : 'extension', title : 'Extension' , value : extension },
+                            { fieldId : 'folder'   , title : 'Folder'    , value : (attFolder === null) ? '' : attFolder.name },
+                            { fieldId : 'version'  , title : 'Version'   , value : settings[id].fileVersion ? 'V' + attachment.version : '', sort : settings[id].fileVersion ? Number(attachment.version) : undefined },
+                            { fieldId : 'size'     , title : 'Size'      , value : settings[id].fileSize ? (fileSize / 1024 / 1024).toFixed(2) + ' MB' : '', sort : settings[id].fileSize ? fileSize : undefined },
+                            { fieldId : 'created'  , title : 'Created'   , value : date.toLocaleDateString(), sort : date.getTime() },
+                            { fieldId : 'user'     , title : 'Created by', value : attachment.created.user.title },
+                            { fieldId : 'source'   , title : 'Source'    , value : (sections === '') ? 'Files' : sections }
+                        ]);
+
+                    }
 
                     if(isTable) {
                         elemAttachmentName.appendTo(elemAttachment);
@@ -4238,6 +4260,25 @@ function insertVaultFile(id, elemContent, attachment, listTypes) {
                 .addClass('tile')
                 .attr('data-file-link', attachment.file.url)
                 .attr('data-filter-type', fileType)
+                .attr('data-section', 'Vault Files');
+
+            if(!elemContent.hasClass('table')) {
+
+                let vaultSize = Number(attachment.file.size);
+                let vaultDate = new Date(attachment.file.lastModifiedDate);
+
+                setPanelTileViewValues(id, elemAttachment, [
+                    { fieldId : 'name'     , title : 'Name'      , value : attachment.file.name },
+                    { fieldId : 'type'     , title : 'Type'      , value : fileType },
+                    { fieldId : 'extension', title : 'Extension' , value : suffix },
+                    { fieldId : 'version'  , title : 'Version'   , value : settings[id].fileVersion ? 'V' + attachment.file.version : '', sort : settings[id].fileVersion ? Number(attachment.file.version) : undefined },
+                    { fieldId : 'size'     , title : 'Size'      , value : settings[id].fileSize ? (vaultSize / 1024 / 1024).toFixed(2) + ' MB' : '', sort : settings[id].fileSize ? vaultSize : undefined },
+                    { fieldId : 'created'  , title : 'Created'   , value : vaultDate.toLocaleDateString(), sort : vaultDate.getTime() },
+                    { fieldId : 'user'     , title : 'Created by', value : attachment.file.createUserName },
+                    { fieldId : 'source'   , title : 'Source'    , value : 'Vault Files' }
+                ]);
+
+            }
 
             let icon = 'icon-attachment';
 
@@ -4572,16 +4613,21 @@ function insertGrid(link, params, data) {
     if(isBlank(data)) data = {};
 
     const id = getPanelSettings('insertGrid', params, { link : link });
-    
-    genPanelElements(id);    
+
+    initGridLayout(id, params);
+
+    genPanelElements(id);
 
     if(isBlank(settings[id].groupBy)) settings[id].toggles = false;
 
-    settings[id].attributes = settings[id].attributes || [];
+    settings[id].rows        = data.rows               || [];
+    settings[id].permissions = data.permissions        || [];
+    settings[id].gridColumns = data.gridColumns        || [];
+    settings[id].attributes  = settings[id].attributes || [];
 
     genPanelToggleButtons    (id, 
-        function() {   expandAllTableGroups(id); }, 
-        function() { collapseAllTableGroups(id); }
+        function() { if(settings[id].grouping) expandAllPanelGroups(id);   else   expandAllTableGroups(id); }, 
+        function() { if(settings[id].grouping) collapseAllPanelGroups(id); else collapseAllTableGroups(id); }
     );  
 
     if(settings[id].editable) {
@@ -4589,6 +4635,22 @@ function insertGrid(link, params, data) {
         genPanelAutoSaveToggle(id);
 
         let elemToolbar = genPanelToolbar(id, 'actions');
+
+        if(settings[id].uploadImportFile) {
+
+            insertDropZone({
+                id       : id + '-drop-zone',
+                label    : 'Click or drop file here to upload data',
+                multiple : false,
+                parent   : elemToolbar,
+                onDrop   : async function(e) {
+                    let files     = e.target.files || e.originalEvent.dataTransfer.files;
+                    const content = await files[0].text();
+                    mergetGridData(id, content);
+                }
+            });
+
+        }
 
         $('<div></div>').prependTo(elemToolbar)
             .addClass('button')
@@ -4614,10 +4676,12 @@ function insertGrid(link, params, data) {
                 .click(function(e) {
                     e.preventDefault();
                     e.stopPropagation();
-                    insertGridRow(id, null);
+                    let elemNew = insertGridRow(id, null);
+                    applyPanelGrouping(id);
                     $('#' + id + '-no-data').hide();
                     $('#' + id + '-content').show();
                     resetSelectAllCheckBox(id);
+                    focusGridRow(id, elemNew);
                 });
 
             if(settings[id].hideButtonLabels) elemButtonAdd.addClass('icon'); else elemButtonAdd.addClass('with-icon').html('Insert Row');
@@ -4639,6 +4703,7 @@ function insertGrid(link, params, data) {
                     e.preventDefault();
                     e.stopPropagation();
                     cloneGridRows(id);
+                    applyPanelGrouping(id);
                     resetSelectAllCheckBox(id);
                 });
 
@@ -4646,11 +4711,16 @@ function insertGrid(link, params, data) {
 
         }
 
-        let elemDisconnect = genPanelDisconnectButton(id, function() { deleteGridRows(id); });
-            elemDisconnect.attr('title', 'Removes the selected rows from the view with the next Save operation');
-            elemDisconnect.prependTo(elemToolbar);
+        if(!settings[id].hideButtonDisconnect) {
 
-        if(settings[id].hideButtonLabels) elemDisconnect.removeClass('with-icon').addClass('icon').html('');
+            let elemDisconnect = genPanelDisconnectButton(id, function() { deleteGridRows(id); });
+                elemDisconnect.attr('title', 'Removes the selected rows from the view with the next Save operation');
+                elemDisconnect.prependTo(elemToolbar);
+
+            if(settings[id].hideButtonLabels) elemDisconnect.removeClass('with-icon').addClass('icon').html('');
+            
+        }
+
 
     }
 
@@ -4668,29 +4738,37 @@ function insertGridData(id) {
         timestamp : settings[id].timestamp,
     }
 
-    let requests = [
-        $.get('/plm/grid'        , params),
-        $.get('/plm/permissions' , params),
-        $.get('/plm/grid-columns', { 
-            link            : settings[id].link, 
-            useCache        : settings[id].useCache,
-            getValidations  : settings[id].editable
-        })
-    ];
+    let requests = [];
+
+    if(settings[id].isReload) settings[id].rows = [];
+
+    if(settings[id].rows.length        === 0) requests.push($.get('/plm/grid'        , params));
+    if(settings[id].permissions.length === 0) requests.push($.get('/plm/permissions' , params));
+    if(settings[id].gridColumns.length === 0) requests.push($.get('/plm/grid-columns', { 
+        link           : settings[id].link, 
+        timestamp      : settings[id].timestamp,
+        useCache       : settings[id].useCache,
+        getValidations : settings[id].editable
+    }));
 
     if(settings[id].bookmark) requests.push($.get('/plm/bookmarks', { link : settings[id].link })); 
     if(settings[id].headerLabel == 'descriptor') requests.push($.get('/plm/details', { link : settings[id].link })); 
 
     Promise.all(requests).then(function(responses) {
 
-        if(stopPanelContentUpdate(responses[0], settings[id])) return;
+        if(responses.length > 0) {
+            if(stopPanelContentUpdate(responses[0], settings[id])) return;
+        }
 
-        let rows        = responses[0].data;
-        let permissions = responses[1].data;
-        let columns     = responses[2].data;
+        let rows        = (settings[id].rows.length        > 0) ? settings[id].rows        : getResponseFromResponses(responses, '/plm/grid', settings[id].link).data;
+        let permissions = (settings[id].permissions.length > 0) ? settings[id].permissions : getResponseFromResponses(responses, '/plm/permissions', settings[id].link).data;
+        let columns     = (settings[id].gridColumns.length > 0) ? settings[id].gridColumns : getResponseFromResponses(responses, '/plm/grid-columns', settings[id].link).data.fields;
 
-        settings[id].columns    = [];
-        settings[id].picklists  = [];
+        settings[id].rows        = rows;
+        settings[id].permissions = permissions;
+        settings[id].gridColumns  = columns;
+        settings[id].columns     = [];
+        settings[id].picklists   = [];
 
         if(settings[id].headerLabel == 'descriptor') settings[id].descriptor = responses[responses.length - 1].data.title;
 
@@ -4704,9 +4782,9 @@ function insertGridData(id) {
         let elemTBody      = $('<tbody></tbody>').appendTo(elemTable).attr('id', id + '-tbody').attr('id', id + '-tbody');
         let elemTHRow      = $('<tr></tr>').appendTo(elemTHead).addClass('fixed');
 
-        getFieldsPicklistsData(id, columns.fields, function(picklistsData) {
+        getFieldsPicklistsData(id, columns, function(picklistsData) {
 
-            for(let field of columns.fields) {
+            for(let field of columns) {
                 field.id       = field.__self__.split('/').pop();
                 field.preserve = false;
                 if(!includePanelTableColumn(field.id, field.name, settings[id], settings[id].columns.length)) {
@@ -4715,10 +4793,23 @@ function insertGridData(id) {
                     field.preserve   = true;
                     field.visibility = 'ALWAYS';
                 }
+                if(settings[id].fieldsLocked.length > 0) {
+                    if(settings[id].fieldsLocked.includes(field.id)) {
+                        field.readonly = true;
+                    }
+                }
                 settings[id].columns.push(field);
             }
 
-            if(settings[id].tableHeaders) elemTHead.prependTo(elemTable);
+            // Headers are always attached as the rotated layout needs them as field labels
+            elemTHead.prependTo(elemTable);
+            if(!settings[id].tableHeaders) elemTable.addClass('grid-no-headers');
+
+            settings[id].gridKeyColumn = '';
+
+            for(let column of settings[id].columns) {
+                if(!column.preserve) { settings[id].gridKeyColumn = column.id; break; }
+            }
 
             if(!isBlank(settings[id].sortBy)) {
                 for(let row of rows) {
@@ -4751,82 +4842,57 @@ function insertGridData(id) {
                 }
             }
 
-            if(!settings[id].rotate) {
+            // if(settings[id].editable || settings[id].multiSelect) {
+            if(settings[id].multiSelect) {
 
-                elemTable.addClass('fixed-header');
+                let elemHeadCell = $('<th></th>').appendTo(elemTHRow);
                 
-                // if(settings[id].editable || settings[id].multiSelect) {
                 if(settings[id].multiSelect) {
 
-                    let elemHeadCell = $('<th></th>').appendTo(elemTHRow);
-                    
-                    if(settings[id].multiSelect) {
+                    elemHeadCell.addClass('content-item-check-box');
 
-                        elemHeadCell.addClass('content-item-check-box');
-
-                        $('<div></div>').appendTo(elemHeadCell)
-                            .attr('id', id + '-select-all')
-                            .addClass('content-select-all')
-                            .addClass('icon')
-                            .addClass('icon-check-box')
-                            .click(function(e) {
-                                clickSelectAllCheckbox(e, $(this));
-                            });
-
-                    }
-
-                }
-
-                for(let column of settings[id].columns) {
-                    let elemCell = $('<th></th>').appendTo(elemTHRow).html(column.name);
-                    setFieldDataAndClasses(elemCell, column, settings[id].editable);
-                    if(column.preserve) elemCell.addClass('hidden');
-                    if(column.required) elemCell.addClass('required');
-                }
-
-                let groupName = null;
-                
-                settings[id].groupSpan = settings[id].columns.length;
-
-                if(settings[id].editable && settings[id].multiSelect) settings[id].groupSpan++;
-
-                for(let row of rows) {
-
-                    if(!isBlank(settings[id].groupBy)) {
-                        if(groupName !== row.group) insertGridGroup(id, row.group);
-                        groupName = row.group;
-                    }
-
-                    insertGridRow(id, row, picklistsData);
-
-                }
-
-                insertAllPicklistData(settings[id], picklistsData, elemTBody);
-
-            } else {
-
-                elemTable.addClass('rotated');
-
-                for(let column of settings[id].columns) {
-
-                    let elemTableRow = $('<tr></tr>').appendTo(elemTBody)
-                        .addClass('content-item')
+                    $('<div></div>').appendTo(elemHeadCell)
+                        .attr('id', id + '-select-all')
+                        .addClass('content-select-all')
+                        .addClass('icon')
+                        .addClass('icon-check-box')
                         .click(function(e) {
-                            clickContentItem(e, $(this));
+                            clickSelectAllCheckbox(e, $(this));
                         });
 
-                    $('<th></th>').appendTo(elemTableRow).html(column.name);
-
-                    for(let row of responses[0].data) {
-
-                        let value   = getGridRowValue(row, column.fieldId, '', 'title');
-
-                        $('<td></td>').appendTo(elemTableRow).html(value);
-
-                    }
-
                 }
+
             }
+
+            for(let column of settings[id].columns) {
+                let elemCell = $('<th></th>').appendTo(elemTHRow).html(column.name);
+                setFieldDataAndClasses(elemCell, column, settings[id].editable);
+                if(column.id === settings[id].gridKeyColumn) elemCell.addClass('grid-key');
+                if(column.preserve) elemCell.addClass('hidden');
+                if(column.required) elemCell.addClass('required');
+            }
+
+            let groupName = null;
+            
+            settings[id].groupSpan = settings[id].columns.length;
+
+            if(settings[id].editable && settings[id].multiSelect) settings[id].groupSpan++;
+
+            for(let row of rows) {
+
+                if(!isBlank(settings[id].groupBy)) {
+                    if(groupName !== row.group) insertGridGroup(id, row.group);
+                    groupName = row.group;
+                }
+
+                insertGridRow(id, row, picklistsData);
+
+            }
+
+            insertAllPicklistData(settings[id], picklistsData, elemTBody);
+
+            insertGridNavigation(id, elemContent);
+            applyDisplayMode(id);
 
             if(settings[id].editable) {
                 if(hasPermission(permissions, 'edit_grid'       )) { $('#' + id + '-action-save'  ).removeClass('hidden'); } else { $('#' + id + '-action-save'  ).remove(); }
@@ -4847,6 +4913,218 @@ function insertGridData(id) {
 
 }
 function insertGridDataDone(id, rows, columns) {}
+// Grid table display modes (setting 'tableDisplayMode', only applies to layout 'table')
+//  table   : one row per record, one column per field (default)
+//  rotated : one column per record, one row per field, field names and key field stay fixed
+//  single  : one record at a time as form, with navigation
+// All layouts present the same table rows and cells, so editing, cloning, deleting and saving work identically
+// const gridLayouts = [
+//     { id : 'table'  , label : 'Table'        },
+//     { id : 'rotated', label : 'Rotated table'},
+//     { id : 'single' , label : 'Single record'}
+// ];
+function getLocalStorageKey(id) {
+
+    return getPanelViewStorageKey(id) + ':grid-layout';
+
+}
+function initGridLayout(id, params) {
+
+    // Admin default is defined with the setting 'tableDisplayMode', the legacy setting 'rotate' is still honored
+    let layout = settings[id].tableDisplayMode;
+
+    if(settings[id].rotate && (isBlank(params) || isBlank(params.tableDisplayMode))) layout = 'rotated';
+
+    if(!tableDisplayModes.some(function(entry) { return entry.id === layout; })) layout = 'table';
+
+    // Users can overrule the default using the display mode selector
+    if(settings[id].tableDisplayModeSelector) {
+        try {
+            let stored = localStorage.getItem(getLocalStorageKey(id));
+            if(tableDisplayModes.some(function(entry) { return entry.id === stored; })) layout = stored;
+        } catch(err) {}
+    }
+
+    settings[id].tableDisplayMode = layout;
+
+}
+function applyGridLayout(id) {
+
+    let layout     = settings[id].tableDisplayMode;
+    let elemPanel  = $('#' + id);
+    let elemTable  = $('#' + id + '-table');
+    let rowsFields = elemTable.children('thead').find('th:not(.hidden):not(.content-item-check-box)').length;
+
+    for(let entry of tableDisplayModes) {
+        elemPanel.removeClass('grid-layout-' + entry.id);
+        elemTable.removeClass(entry.id);
+    }
+
+    elemPanel.addClass('grid-layout-' + layout);
+    elemTable.toggleClass('fixed-header', layout === 'table');
+    if(layout !== 'table') elemTable.addClass(layout);
+
+    // Number of shared field rows the cells of one record flow through in rotated display mode (checkbox shares the first one)
+    elemTable.css('--grid-rows', rowsFields);
+
+    $('#' + id + '-layout').val(layout);
+
+    updateGridNavigation(id);
+
+}
+function insertGridNavigation(id, elemContent) {
+
+    let elemNav = $('<div></div>').prependTo(elemContent)
+        .attr('id', id + '-single-nav')
+        .addClass('grid-single-nav');
+
+    const addButton = function(name, icon, title) {
+        return $('<div></div>').appendTo(elemNav)
+            .addClass('button')
+            .addClass('icon')
+            .addClass(icon)
+            .addClass('grid-nav-' + name)
+            .attr('title', title)
+            .click(function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if($(this).hasClass('disabled')) return;
+                navigateGrid(id, name);
+            });
+    }
+
+    addButton('first', 'icon-first', 'First record');
+    addButton('prev' , 'icon-prev' , 'Previous record');
+
+    $('<select></select>').appendTo(elemNav)
+        .addClass('button')
+        .addClass('grid-nav-select')
+        .attr('id', id + '-nav-select')
+        .attr('title', 'Select record')
+        .click(function(e) { e.stopPropagation(); })
+        .change(function() { navigateGrid(id, Number($(this).val())); });
+
+    addButton('next', 'icon-next', 'Next record');
+    addButton('last', 'icon-first', 'Last record');
+
+    $('<div></div>').appendTo(elemNav).addClass('grid-nav-count').attr('id', id + '-nav-count');
+
+}
+function getGridRecords(id) {
+
+    return $('#' + id + '-tbody').children('tr.content-item').not('.hidden');
+
+}
+function getGridRecordLabel(elemRow, index) {
+
+    let label    = '';
+    let elemCell = elemRow.children('.grid-key').first();
+
+    if(elemCell.length > 0) {
+
+        let elemSelect = elemCell.find('select').first();
+        let elemInput  = elemCell.find('input, textarea').first();
+
+             if(elemSelect.length > 0) label = elemSelect.find('option:selected').text();
+        else if(elemInput.length  > 0) label = elemInput.val();
+        else                           label = elemCell.text();
+
+    }
+
+    label = (label || '').trim();
+
+    if(label === '') label = elemRow.hasClass('new') ? 'New row' : '(empty)';
+
+    return (index + 1) + '. ' + label;
+
+}
+function updateGridNavigation(id) {
+
+    if(settings[id].tableDisplayMode !== 'single') return;
+
+    let elemTBody  = $('#' + id + '-tbody');
+    let elemRows   = getGridRecords(id);
+    let count      = elemRows.length;
+    let index      = isBlank(settings[id].gridCurrent) ? -1 : elemRows.index(settings[id].gridCurrent);
+
+    // Current record got removed, stay at the same position
+    if(index < 0) index = Math.min(settings[id].gridIndex || 0, count - 1);
+    if(index < 0) index = 0;
+
+    let elemCurrent = elemRows.eq(index);
+
+    settings[id].gridIndex   = index;
+    settings[id].gridCurrent = (count > 0) ? elemCurrent[0] : null;
+
+    elemTBody.children('.grid-current').not(elemCurrent).removeClass('grid-current');
+    elemCurrent.addClass('grid-current');
+
+    // The visible record is the selected one, so row actions (clone, delete) apply to it
+    elemTBody.children('.selected').not('.checked').not(elemCurrent).removeClass('selected');
+    if(count > 0 && !elemCurrent.hasClass('selected')) elemCurrent.addClass('selected');
+
+    togglePanelToolbarActions(id);
+
+    let elemSelect = $('#' + id + '-nav-select').empty();
+
+    elemRows.each(function(i) {
+        $('<option></option>').appendTo(elemSelect).attr('value', i).html(getGridRecordLabel($(this), i));
+    });
+
+    elemSelect.val(index).prop('disabled', count === 0);
+
+    $('#' + id + '-nav-count').html((count === 0) ? '0 / 0' : (index + 1) + ' / ' + count);
+
+    let elemNav = $('#' + id + '-single-nav');
+
+    elemNav.find('.grid-nav-first, .grid-nav-prev').toggleClass('disabled', index <= 0);
+    elemNav.find('.grid-nav-next, .grid-nav-last' ).toggleClass('disabled', index >= count - 1);
+
+}
+function navigateGrid(id, target) {
+
+    let elemRows = getGridRecords(id);
+    let count    = elemRows.length;
+
+    if(count === 0) return;
+
+    let index = settings[id].gridIndex || 0;
+
+    switch(target) {
+        case 'first' : index = 0;         break;
+        case 'prev'  : index--;           break;
+        case 'next'  : index++;           break;
+        case 'last'  : index = count - 1; break;
+        default      : index = target;    break;
+    }
+
+    index = Math.max(0, Math.min(count - 1, index));
+
+    settings[id].gridIndex   = index;
+    settings[id].gridCurrent = elemRows.eq(index)[0];
+
+    updateGridNavigation(id);
+
+    if(!isBlank(settings[id].onClickItem)) settings[id].onClickItem(elemRows.eq(index));
+
+}
+function focusGridRow(id, elemRow) {
+
+    // Brings a (new) row into view, depending on the active layout
+    switch(settings[id].tableDisplayMode) {
+
+        case 'single':
+            settings[id].gridCurrent = elemRow[0];
+            updateGridNavigation(id);
+            break;
+
+        case 'rotated':
+            elemRow.children().not('.hidden').last()[0]?.scrollIntoView({ block : 'nearest', inline : 'end' });
+            break;
+
+    }
+
+}
 function insertGridGroup(id, title) {
 
     let elemTBody = $('#' + id + '-tbody');
@@ -4873,6 +5151,8 @@ function insertGridGroup(id, title) {
 
 }
 function insertGridRow(id, row, picklistsData, groupName) {
+
+    if(isBlank(picklistsData)) pickListsData = settings[id].picklists;
 
     let elemTBody = $('#' + id + '-tbody');
 
@@ -4922,6 +5202,9 @@ function insertGridRow(id, row, picklistsData, groupName) {
             
         if(isBlank(row)) insertField(settings[id], elemCell, field, null, picklistsData, [], []);
         else insertField(settings[id], elemCell, field, row.rowData, picklistsData, [], []);
+
+        if(field.id === settings[id].gridKeyColumn) elemCell.addClass('grid-key');
+        if(field.required) elemCell.addClass('grid-required');
         
         // if(field.editability === 'NEVER') {
             let value  = '';
@@ -4966,6 +5249,8 @@ function insertGridRow(id, row, picklistsData, groupName) {
 function setGridRowEvents(id, elemRow) {
 
     elemRow.click(function(e) {
+        // In single display mode the visible record is always the selected one
+        if(settings[id].tableDisplayMode === 'single' && $(this).hasClass('selected')) return;
         clickContentItem(e, $(this));
     }).dblclick(function(e) {
         e.preventDefault();
@@ -5015,6 +5300,7 @@ function changedGridValue(elemInput) {
         });
 
         updatePanelCalculations(id);
+        updateGridNavigation(id);
 
     }
 
@@ -5025,21 +5311,29 @@ function cloneGridRows(id) {
 
     let elemTBody = $('#' + id + '-tbody');
 
+    let elemLast = null;
+
     elemTBody.find('tr.selected').each(function() {
     
         let elemNew = $(this).clone().appendTo(elemTBody);
+        elemLast    = elemNew;
         
         elemNew.removeClass('selected')
             .removeClass('checked')
             .removeClass('changed')
             .attr('data-link', '')
+            .removeAttr('data-group-seq')
+            .removeAttr('data-group-path')
             .addClass('new');
 
         elemNew.find('.changed').removeClass('changed');
+        elemNew.removeClass('grid-current');
 
         setGridRowEvents(id, elemNew);
 
     });
+
+    if(elemLast !== null) focusGridRow(id, elemLast);
 
     autoSaveGridData(id);
 
@@ -5061,6 +5355,8 @@ function deleteGridRows(id) {
     elemPanel.find('.multi-select-action').hide();
 
     cleanupEmptyGridGroups(id);
+    applyPanelGrouping(id);
+    updateGridNavigation(id);
     autoSaveGridData(id);
 
 }
@@ -5156,6 +5452,7 @@ function saveGridData(id) {
         cleanupEmptyGridGroups(id);
         $('#overlay').hide();
         updatePanelCalculations(id);
+        updateGridNavigation(id);
 
         if(elemTBody.children().length === 0) {
             $('#' + id + '-content').hide();
@@ -5366,6 +5663,8 @@ function mergetGridData(id, content) {
         }
     }
 
+    updateGridNavigation(id);
+
 }
 function getGridRowMergeKey(id, elemRow) {
 
@@ -5524,22 +5823,72 @@ function insertBOM(link , params, data) {
     // settings[id].hideItems    = params.hideItems    || [];
 
     settings[id].additionalRequests = params.additionalRequests || [];
-    settings[id].isComponent  = params.isComponent  || false;
+    settings[id].isComponent        = params.isComponent        || false;
 
-    settings[id].details     = data.details       || null;
-    settings[id].sections    = data.sections      || [];
-    settings[id].viewColumns = data.viewColumns   || [];
-    settings[id].picklists   = data.picklists     || [];
-    settings[id].workspaces  = data.workspaces    || [];
+    settings[id].details     = data.details     || null;
+    settings[id].sections    = data.sections    || [];
+    settings[id].viewColumns = data.viewColumns || [];
+    settings[id].picklists   = data.picklists   || [];
+    settings[id].workspaces  = data.workspaces  || [];
+    settings[id].workspaceId = link.split('/')[4];
 
     if(settings[id].hideTreeColumns) $('#' + id).addClass('tree-columns-hidden');
 
     settings[id].load = function() { changeBOMView(id); }
 
-    // if(!isBlank(params.endItem)) {
-    //     if(!isBlank(params.endItem.fieldId)) settings[id].endItemFieldId = params.endItem.fieldId;
-    //     if(!isBlank(params.endItem.value  )) settings[id].endItemValue   = params.endItem.value;
-    // }
+    if(settings[id].editStructure) {
+
+        let elemToolbar = genPanelToolbar(id, 'actions');
+
+        $('<div></div>').appendTo(elemToolbar)
+            .addClass('button')
+            .addClass('with-icon')
+            .addClass('icon-create')
+            .addClass('panel-action')
+            .attr('id', id + '-action-add')
+            .attr('title', 'Adds new item / row')
+            .html(settings[id].addButtonLabel)
+            .click(function() {
+                if($(this).hasClass('disabled')) return;
+                let elemParent = $('#' + id + '-tbody');
+                let elemNewRow = genTreeRow(id, null, null, true);
+                elemNewRow.appendTo(elemParent);
+                treeUpdateNumbersAndLevels(id);
+                treeScrollToBottom(id);
+            });
+
+        settings[id].dragable = true;
+        settings[id].dropable = true;
+        settings[id].editable = true;
+
+        settings[id].saveActions = {
+            create : {
+                label       : 'Creating New Items',
+                className   : 'pending-create',
+                selector    : '',
+                maxRequests : 2,
+            },
+            edit : {
+                label       : 'Updating Existing Items',
+                className   : 'pending-edit',
+                selector    : '',
+                maxRequests : 2,
+            },
+            remove : {
+                label       : 'Removing Items',
+                className   : 'pending-remove',
+                selector    : '',
+                maxRequests : 5,
+            },
+            link : {
+                label       : 'Creating / Updating Links',
+                className   : 'link',
+                selector    : '',
+                maxRequests : 5,
+            }
+        }
+
+    }
 
     if(settings[id].editable) {
 
@@ -5711,7 +6060,7 @@ function getBOMViews(id) {
         
         if(bomViewMissing) console.error('BOM view "' + settings[id].bomViewName + '" could not be found in workspace ' + settings[id].link.split('/')[4] + ' for panel "' + id + '". Using BOM View "' + settings[id].bomViewName + '" instead.');
 
-        if(settings[id].bomViewSelector) elemSelect.show();
+        if(settings[id].bomViewSelector) elemSelect.show(); else elemSelect.hide();
 
         getBOMViewsDone(id);
         settings[id].load();
@@ -5820,7 +6169,6 @@ function openBOMView(id) {
                     settings[id].fieldURNPartNumber   = view.urns.partNumber;
                     settings[id].fieldURNLastModified = view.urns.lastModified;
                     settings[id].fieldURNQuantity     = view.urns.quantity;
-                    settings[id].fieldURNEndItem      = view.urns.endItem;
                     settings[id].fieldURNSelectItems  = view.urns.selectItems;
                     break;
                 }
@@ -5871,7 +6219,9 @@ function openBOMView(id) {
         setRevsionPropertyByField(id, responses[0].data.bomPartsList);
 
         genBOMHeaders(id, elemTable);    
-        genBOMRows(id, elemTable, responses[0].data.bomPartsList);
+        //TODO : alignment of genBOMRows and genTreeRows : genBOMRows replaced by genTreeRows
+        genTreeRows(id, genTreeTBody(id, elemTable), responses[0].data.bomPartsList);
+        genRefDesColumn(id, $('#' + id + '-thead'));
         genTreePath(id);
         enableTreeToggles(id);
 
@@ -5945,7 +6295,8 @@ function genBOMHeaders(id, elemTable) {
     $('<th></th>').appendTo(elemTHRow).html('').addClass('tree-color');
     let elemFirst = $('<th></th>').appendTo(elemTHRow).addClass('tree-first-col');
 
-    if(!settings[id].hideDescriptor) elemFirst.html('Item');
+    // data attributes let panel controls like charts identify the columns
+    if(!settings[id].hideDescriptor) elemFirst.html('Item').attr('data-id', 'descriptor').attr('data-title', 'Item').attr('data-type', 'string');
 
     if(settings[id].treeShowRestricted) $('<th></th>').appendTo(elemTHRow).html('').addClass('bom-column-locks');
 
@@ -5956,10 +6307,16 @@ function genBOMHeaders(id, elemTable) {
             if(!settings[id].hideDescriptor || (index > 0)) {
                 $('<th></th>').appendTo(elemTHRow)
                     .html(column.displayName)
+                    .attr('data-id', column.fieldId)
+                    .attr('data-title', column.displayName)
+                    .attr('data-type', getPanelColumnDataType(column))
                     .addClass('bom-column-' + column.fieldId.toLowerCase())
                     .addClass('tree-column-' + column.fieldId.toLowerCase());
             } else {
                 elemFirst.html(column.displayName)
+                    .attr('data-id', column.fieldId)
+                    .attr('data-title', column.displayName)
+                    .attr('data-type', getPanelColumnDataType(column))
                     .addClass('bom-column-' + column.fieldId.toLowerCase())
                     .addClass('tree-column-' + column.fieldId.toLowerCase());
             }
@@ -5970,257 +6327,7 @@ function genBOMHeaders(id, elemTable) {
     return elemTHead;
 
 }
-function genBOMRows(id, elemTable, items) {   
-
-    let elemTBody = $('<tbody></tbody>').appendTo(elemTable).attr('id', id + '-tbody').addClass('tree-tbody').addClass('bom-tbody');
-
-    if(isBlank(settings[id].skipRootItem  )) settings[id].skipRootItem   = true;
-    if(isBlank(settings[id].hideTreeNumber)) settings[id].hideTreeNumber =  true;
-
-    let index     = (settings[id].skipRootItem) ? 1 : 0;
-    let firstLeaf = true;
-    let hideLevel = -1;
-
-    for(index; index < items.length; index++) {
-
-        let item          = items[index];
-        let workspaceLink = item.link.split('/items/')[0];
-        let workspaceName = '';
-        let hideItem      = false;
-        let hideChildren  = false;
-        let classesList   = [];
-
-        if(item.level <= hideLevel) {
-            hideLevel = -1; 
-            hideItem  = false;
-        } else if(hideLevel > -1) { hideItem = true; }
-
-        if(settings[id].hideItems.length > 0) {
-            for(let filter of settings[id].hideItems) {
-                if(item.details[filter.fieldId] == filter.value) {
-                    hideItem = true;
-                    hideLevel = item.level;
-                    break;
-                }
-            }
-        }
-
-        if(!hideItem) {
-            if(settings[id].hideChildren.length > 0) {
-                for(let filter of settings[id].hideChildren) {
-                    if(item.details[filter.fieldId] == filter.value) {
-                        item.hasChildren = false;
-                        hiddenChildren   = true;
-                        hideLevel        = item.level;
-                        if(filter.hasOwnProperty('className')) classesList.push(filter.className);
-                        break;
-                    }
-                }
-            }
-        }
-
-        if(hideItem) {
-
-            item.hidenItem = true;
-
-        } else {
-
-            if(settings[id].hideDescriptorRev) item.title = item.title.split(' [REV')[0];
-
-            for(let ws of settings[id].workspaces.items) if(ws.link === workspaceLink) { workspaceName = ws.title; break; }
-
-            if((settings[id].workspacesIn.length === 0) || ( settings[id].workspacesIn.includes(workspaceName))) {
-                if((settings[id].workspacesEx.length === 0) || (!settings[id].workspacesEx.includes(workspaceName))) {
-
-                    let elemRow = $('<tr></tr>').appendTo(elemTBody)
-                        .attr('data-number'        , item.number)
-                        .attr('data-number-path'   , item.path)
-                        .attr('data-level-path'    , item.numberPath)
-                        // .attr('data-number-path'   , item.path + item.number)
-                        .attr('data-part-number'   , item.partNumber)
-                        .attr('data-revision'      , item.revision)
-                        .attr('data-dmsId'         , item.link.split('/')[6])
-                        .attr('data-link'          , item.link)
-                        .attr('data-root-link'     , item.root)
-                        .attr('data-title'         , item.title)
-                        .attr('data-edgeId'        , item.edgeId)
-                        .attr('data-level'         , item.level)
-                        .attr('data-quantity'      , item.quantity)
-                        .attr('data-total-quantity', item.totalQuantity)
-                        .addClass('level-' + item.level)
-                        .addClass('content-item')
-                        .addClass('bom-item')
-                        .addClass('tree-item')
-                        .click(function (e) {
-                            clickContentItem(e, $(this));
-                        }).dblclick(function(e) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            if(!isBlank(settings[id].onDblClickItem)) settings[id].onDblClickItem($(this));
-                            else if(settings[id].openOnDblClick) openItemByLink($(this).attr('data-link'));
-                        });
-
-                    if(item.hasOwnProperty('modelId')) elemRow.attr('data-modelid', item.modelId);
-                    if(item.hasOwnProperty('componentId')) elemRow.attr('data-componentid', item.componentId);
-
-                    if(!isBlank(item.domProperties)) {
-                        for(domProperty of item.domProperties) {
-                            elemRow.attr('data-' + domProperty.key, domProperty.value);
-                        }
-                    }
-
-                    if(settings[id].multiSelect) {
-
-                        $('<td></td>').appendTo(elemRow)
-                            .html('<div class="icon icon-check-box xxs"></div>')
-                            .addClass('content-item-check-box')
-                            .click(function(e) {
-                                clickContentItemCheckbox(e, $(this));
-                            });
-                
-                    }      
-                    
-                    if(settings[id].dragable) {
-
-                        elemRow.attr('draggable'  , 'true');
-                        elemRow.attr('ondragstart', settings[id].onDragStart);
-                        elemRow.attr('ondragend'  , settings[id].onDragEnd  );
-
-                    }        
-                    
-                    if(settings[id].dropable) {
-
-                        elemRow.attr('ondragenter', settings[id].onDragEnter);
-                        elemRow.attr('ondragover' , settings[id].onDragOver );
-                        elemRow.attr('ondragleave', settings[id].onDragLeave);
-                        elemRow.attr('ondrop'     , settings[id].onDrop     );
-
-                    }                    
-
-                    $('<td></td>').appendTo(elemRow).addClass('tree-color');
-
-                    let elemFirstCol = $('<td></td>').appendTo(elemRow).addClass('tree-first-col').addClass('bom-first-col');
-
-                    if(item.hasChildren) {
-                        elemRow.addClass('node');
-                        $('<span></span>').appendTo(elemFirstCol)
-                            .addClass('tree-nav')
-                            .addClass('icon')
-                            .click(function(e) {
-                                clickTreeToggle(e, $(this))
-                            }); 
-                    } else elemRow.addClass('leaf');
-
-                    if(!settings[id].hideTreeNumber  ) $('<span></span>').appendTo(elemFirstCol).addClass('tree-number').html(item.level + '.' + item.number);
-                    if(!settings[id].hideDescriptor  ) $('<span></span>').appendTo(elemFirstCol).addClass('tree-descriptor').html(item.title);
-                    if( settings[id].treeShowQuantity) $('<span></span>').appendTo(elemRow).addClass('tree-quantity').html(bomQuantity);
-
-                    let elemCellLocks = $('<td></td>')
-                        .addClass('tree-icon')
-                        .addClass('bom-column-locks');
-
-                    if(settings[id].treeShowRestricted) if(settings[id].treeShowRestricted) elemCellLocks.appendTo(elemRow);
-
-                    genBOMRowCells(id, item, elemRow, elemFirstCol);
-
-                    if(!item.hasChildren) {
-                        elemRow.addClass('leaf');
-                        if(firstLeaf) elemRow.addClass('first-leaf');
-                        firstLeaf = false;
-                    }
-
-                    for(let className of classesList) elemRow.addClass(className);
-
-                    // if(!isBlank(settings[id].selectItems.values)) {
-                    //         if(!isBlank(edge.selectItems)) {
-                    //                 if(settings[id].selectItems.values.indexOf(edge.selectItems.toLowerCase()) > -1) {
-
-                    //                     let selectItem = true;
-
-                    //                     if(settings[id].selectUnique) {
-                    //                         for(let selectedItem of selectedItems) {
-                    //                             if(selectedItem.node.item.link === node.item.link) {
-                    //                                 selectItem = false;
-                    //                                 break;
-                    //                             }
-                    //                         }
-                    //                     }
-
-                    //                     if(selectItem) {
-                    //                         selectedItems.push({
-                    //                             'node' : node,
-                    //                             'edge' : edge
-                    //                         })
-                    //                     }
-
-                    //                 }
-                    //             }
-
-                    //         }                
-
-                }
-            }
-        }
-
-    }
-
-}
-function genBOMRowCells(id, item, elemRow, elemFirstCol) {
-
-    let index = 0;
-
-    for(let column of settings[id].columns) {
-
-        if(column.included) {
-
-            let value      = item.details[column.fieldId];
-            let elemCell   = $('<td></td>');
-            let isEditable = false;
-
-            if(column.hasOwnProperty('editability')) {
-                if(column.editability === 'ALWAYS') {
-                    isEditable = true;
-                }
-            }
-
-            if(!settings[id].hideDescriptor || (index > 0)) {
-                elemCell.appendTo(elemRow);
-            } else {
-                elemCell = $('<span></span>').appendTo(elemFirstCol).addClass('bom-descriptor');
-            }
-
-            if(settings[id].editable && isEditable) {
-
-                if(column.type.title === 'Radio Button') {
-                    column.type.title = 'Single Selection';
-                }
-
-                // column.id = column.fieldId;
-                // let data = [{ id : column.fieldId, value : getBOMCellValue(edge.child, column.__self__.urn, bom.nodes, 'title')}];
-                insertField(settings[id], elemCell, column, item.details, settings[id].picklists, false, false);
-
-            } else {
-
-                // if(column.fieldTab === 'STANDARD_BOM') value = getBOMEdgeValue(edge, column.__self__.urn, null, '');
-                // else value = getBOMCellValue(edge.child, column.__self__.urn, bom.nodes, 'title');
-
-                if(column.formulaField) {
-                    elemCell.addClass('field-computed');
-                    elemCell.addClass('no-scrollbar');
-                    elemCell.html($('<div></div>').html(value).text());
-                } else elemCell.html(value);
-                elemCell.addClass('bom-column-'  + column.fieldId.toLowerCase());
-                elemCell.addClass('tree-column-' + column.fieldId.toLowerCase());
-
-            }
-
-            index++;
-
-        }
-
-    }
-
-}
+//TODO : alignment of genBOMRows and genTreeRows : genBOMRows and genBOMRowCells were removed here, see genTreeRows, genTreeRow and genTreeRowCells in utils.js
 function getSelectedItems(id, bomPartsList) {
 
     if(isBlank(settings[id].selectItems)) return [];
@@ -6780,18 +6887,35 @@ function insertBOMPartsListData(id) {
         if(settings[id].hasOwnProperty('bomViews')) {
             for(let view of settings[id].bomViews) {
                 if( settings[id].viewId == view.id) {
-                    settings[id].columns              = view.columns;
+                    settings[id].columns = view.columns;
                     break;
                 }
             }
-        }        
+        }
 
-        let parts = getBOMPartsList(settings[id], response.data);
-        let items = [];
+        // settings[id].columns.push({
+        //     fieldId : 'PARENT',
+        //     displayName : 'Location'
+        // })
+
+        // let parts = getBOMPartsList(settings[id], response.data);
+        let parts  = response.data.bomPartsList;
+        let items  = [];
+        let parent = '';
+
+        // for(let part of parts) {
+
+        //          if(part.level === 1) parent = part.details.TITLE || '';
+        //     else if(part.level === 2) part.details.PARENT = parent;
+        
+        
+        // }
 
         for(let part of parts) {
 
             if((!settings[id].hideParentNodes) || (!part.hasChildren)) {
+
+                settings[id].bomPartsList.push(part);
 
                 let contentItem = genPanelContentItem(settings[id], {
                     link  : part.link,
@@ -6800,7 +6924,7 @@ function insertBOMPartsListData(id) {
 
                 for(let field of part.fields) {
 
-                    if(field.fieldId === common.workspaces.items.fieldIdNumber            ) contentItem.partNumber = field.value;
+                    if(field.fieldId === common.workspaces.items.fieldIdNumber) contentItem.partNumber = field.value;
                     if(field.fieldId === settings[id].tileImageFieldId) contentItem.imageId    = field.value;
                     if(field.fieldId === settings[id].tileTitle       ) contentItem.title      = field.value;
                     if(field.fieldId === settings[id].tileSubtitle    ) contentItem.subtitle   = field.value;
@@ -6828,14 +6952,21 @@ function insertBOMPartsListData(id) {
 
                     }
 
+               
+
                 }
+
+                            // contentItem.data.push({
+                            //     fieldId : 'PARENT',
+                            //     value   : part.details.PARENT
+                            // });                     
 
                 items.push(contentItem);
             }
 
         }
 
-        settings[id].bomPartsList = parts;
+        //settings[id].bomPartsList = parts;
 
         insertBOMPartsListDataDone(id, response);
         finishPanelContentUpdate(id, items);

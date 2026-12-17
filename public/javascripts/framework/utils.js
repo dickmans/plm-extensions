@@ -18,6 +18,12 @@ let settings = {}
 
 const includesAny = (arr, values) => values.some(v => arr.includes(v));
 
+const tableDisplayModes = [
+    { id : 'table'  , label : 'Standard Layout' },
+    { id : 'rotated', label : 'Rotated Table'   },
+    { id : 'single' , label : 'Single Record'   }
+];
+
 
 $(document).ready(function() {  
 
@@ -2200,11 +2206,15 @@ function genPanelElements(id) {
 
     delete settings[id].panelFilters;
 
-    genPanelResizeButton      (id);
-    genPanelReloadButton      (id);
-    genPanelSearchInput       (id);
-    genPanelContents          (id);
-    genPanelPaginationControls(id);
+    genPanelResizeButton       (id);
+    genPanelDisplayModeSelector(id);
+    genPanelReloadButton       (id);
+    genPanelGroupingActions    (id);
+    genPanelViewControlsButton (id);
+    genPanelSearchInput        (id);
+    genPanelMaximizeMinimize   (id);
+    genPanelContents           (id);
+    genPanelPaginationControls (id);
 
 }
 function genPanelTop(id) {
@@ -2486,6 +2496,7 @@ function genPanelOpenInPLMButton(id,) {
 function genPanelOpenSelectedInPLMButton(id) {
 
     if(!settings[id].openSelectedInPLM) return;
+    if( settings[id].editStructure    ) return;
 
     let elemToolbar = genPanelToolbar(id, 'controls');
 
@@ -2853,6 +2864,37 @@ function genPanelResizeButton(id) {
     return elemButtonResize;
 
 }
+function genPanelDisplayModeSelector(id) {
+
+    if(isBlank(settings[id].tableDisplayModeSelector)) return;
+    if(       !settings[id].tableDisplayModeSelector ) return;
+
+    let elemToolbar = genPanelToolbar(id, 'controls');
+
+    let elemSelect = $('<select></select>').appendTo(elemToolbar)
+        .addClass('button')
+        .addClass('panel-display-mode-selector')
+        .attr('id', id + '-display-mode')
+        .attr('title', 'Select how the data is displayed')
+        .click(function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        })
+        .change(function() {
+            settings[id].tableDisplayMode = $(this).val();
+            try { localStorage.setItem(getLocalStorageKey(id), settings[id].tableDisplayMode); } catch(err) {}
+            applyDisplayMode(id);
+        });
+
+    for(let entry of tableDisplayModes) {
+        $('<option></option>').appendTo(elemSelect).attr('value', entry.id).html(entry.label);
+    }
+
+    elemSelect.val(settings[id].tableDisplayMode);
+
+    return elemSelect;
+
+}
 function genPanelReloadButton(id) {
 
     if(!settings[id].reload) return;
@@ -2877,6 +2919,96 @@ function genPanelReloadButton(id) {
         });
 
     return elemButtonReload;
+
+}
+function genPanelGroupingActions(id) {
+
+    if(!settings[id].grouping) return;
+
+    let elemButtonClear    = $('#' + id + '-grouping-clear');
+    let elemButtonExpand   = $('#' + id + '-grouping-expand');
+    let elemButtonCollapse = $('#' + id + '-grouping-collapse');
+    let elemToolbar        = genPanelToolbar(id, 'controls');
+
+    if(elemButtonClear.length === 0) {
+
+        $('<div></div>').appendTo(elemToolbar)
+            .addClass('button')
+            .addClass('with-icon')
+            .addClass('icon-grouping-clear')
+            .addClass('hidden')
+            .html('Clear groups')
+            .attr('id', id + '-grouping-clear')
+            .attr('title', 'Remove all grouping levels')
+            .click(function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                clearPanelGroupLevels(id);
+            });
+
+    }
+
+    if(elemButtonExpand.length === 0) {
+
+        $('<div></div>').appendTo(elemToolbar)
+            .addClass('button')
+            .addClass('icon')
+            .addClass('icon-unfold')
+            .addClass('hidden')
+            .attr('id', id + '-grouping-expand')
+            .attr('title', 'Expand all groups')
+            .click(function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                expandAllPanelGroups(id);
+            });
+
+    }
+
+    if(elemButtonCollapse.length === 0) {
+
+        $('<div></div>').appendTo(elemToolbar)
+            .addClass('button')
+            .addClass('icon')
+            .addClass('icon-fold')
+            .addClass('hidden')
+            .attr('id', id + '-grouping-collapse')
+            .attr('title', 'Collapse all groups')
+            .click(function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                collapseAllPanelGroups(id);
+            });
+
+    }
+
+}
+function genPanelViewControlsButton(id) {
+
+    $('#' + id).removeClass('with-view-controls-panel');
+
+    if(!settings[id].grouping ) return;
+    if(!settings[id].sorting  ) return;
+    if(!settings[id].filtering) return;
+    if(!settings[id].charts   ) return;
+
+    if($('#' + id + '-action-grouping').length > 0) return;
+
+    let elemToolbar = genPanelToolbar(id, 'controls');
+
+    $('<div></div>').appendTo(elemToolbar)
+        .addClass('button')
+        .addClass('icon')
+        .addClass('xs')
+        .addClass('hidden')
+        .attr('id', id + '-action-grouping')
+        .attr('title', 'Manage panel view options in side panel')
+        .html('tune')
+        .click(function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleViewControlsPanel(id);
+        });
 
 }
 function genPanelResetButton(id) {
@@ -3570,6 +3702,7 @@ function finishPanelContentUpdate(id, items, linkNew, data) {
         $('#' + id + '-no-data').show();
     }
 
+    enablePanelControls(id);
     highlightNewPanelContent(id, linkNew);
 
     if(settings[id].counters) updatePanelCalculations(id);
@@ -3787,7 +3920,7 @@ function filterPanelContent(id) {
                     if(!elemContentItem.hasClass(domClassFilter)) {
                         showContentItem = false;
                         break;
-                    }
+                    } else elemContentItem.addClass('result');
                 }
             }
         }
@@ -3817,6 +3950,8 @@ function filterPanelContent(id) {
 
                     elemContent.find('.content-item').each(function() {
 
+                        // treeUnhideParents($(this));
+
                         let elemContentItem = $(this);
                         let level           = Number(elemContentItem.attr('data-level'));
                         let isNode          = elemContentItem.hasClass('node');
@@ -3830,6 +3965,7 @@ function filterPanelContent(id) {
                         if(isNode) parents.push($(this));
 
                     });
+
                 }
             }
         }
@@ -3882,6 +4018,9 @@ function applyAdditionalContentItemFilter(elemContentItem, showContentItem) {
 
 // Calculate panel counters in case of relevant events
 function updatePanelCalculations(id) {
+
+    // Called whenever the selection or the visible rows change, so charts are kept in sync here
+    refreshPanelCharts(id);
 
     if(!settings[id].hasOwnProperty('counters')) return;
     if(!settings[id].counters                  ) return;
@@ -4270,14 +4409,225 @@ function genTree(id, items) {
     if(settings[id].hideTreeColumns) $('#' + id).addClass('tree-columns-hidden');
 
     genTreeHeaders(id, elemTHead);
-    genTreeRows(id, elemTBody, items);
+    (id, elemTBody, items);
     genTreePath(id);
+    genRefDesColumn(id, elemTHead);
     enableTreeToggles(id);
 
     if(settings[id].hideTableHeader) elemTHead.remove();
     if(settings[id].collapseContents) collapseAllNodes(id);
 
     return elemTable;
+
+}
+// Reference designators : add a column with the number of entries stored in a field (separated by ';') and expand them on click
+function getRefDesFieldValue(item, column, layout) {
+
+    if(isBlank(item) || isBlank(column)) return null;
+
+    let value = null;
+
+    if(layout === 'tree') {
+        if(!isBlank(item.details)) value = item.details[column.fieldId];
+    } else if(!isBlank(item.data)) {
+        for(let field of item.data) {
+            if(field.fieldId === column.fieldId) { value = field.value; break; }
+        }
+    }
+
+    if(isBlank(value)) return null;
+    if(typeof value === 'object') value = value.title || '';
+
+    return value;
+
+}
+// The layout is not a setting of all panels (e.g. insertBOM), trees are identified by their table
+function getRefDesLayout(id) {
+
+    if(settings[id].layout === 'tree') return 'tree';
+    if($('#' + id + '-table').hasClass('tree-table')) return 'tree';
+
+    return settings[id].layout || 'table';
+
+}
+function findRefDesColumn(id, label) {
+
+    if(isBlank(label)) return null;
+
+    const normalize = function(text) { return (text || '').toString().replace(/\s+/g, ' ').trim().toLowerCase(); }
+
+    label = normalize(label);
+
+    // Match the display name first, the field ID and name as fallbacks
+    for(let key of ['displayName', 'fieldId', 'name']) {
+        for(let column of settings[id].columns || []) {
+            if(column.included === false) continue;
+            if(normalize(column[key]) === label) return column;
+        }
+    }
+
+    return null;
+
+}
+function genRefDesColumn(id, elemTHead) {
+
+    if(isBlank(settings[id].expandRefDes)) return;
+
+    let columnRefDes = findRefDesColumn(id, settings[id].expandRefDes);
+
+    if(columnRefDes === null) {
+        console.warn('expandRefDes : no column found with the label "' + settings[id].expandRefDes + '" in panel "' + id + '". Available columns :', (settings[id].columns || []).map(function(column) { return column.displayName + ' (' + column.fieldId + ')'; }));
+        return;
+    }
+
+    let layout        = getRefDesLayout(id);
+    let labelCompare  = settings[id].compareRefDesAgainst || settings[id].compareReferenceDesignatorAgainst;
+    let columnCompare = findRefDesColumn(id, labelCompare);
+    let elemTBody     = $('#' + id + '-tbody');
+    let elemTHRow     = elemTHead.children('tr').first();
+
+    // Tables get a leading column, trees show the toggle where the tree navigation is displayed
+    if(layout !== 'tree' && elemTHRow.length > 0 && elemTHRow.children('.refdes-toggle').length === 0) {
+        $('<th></th>').prependTo(elemTHRow).addClass('refdes-toggle');
+    }
+
+    console.log('RefDes : panel "' + id + '", layout "' + layout + '", column "' + columnRefDes.fieldId + '", rows ' + elemTBody.children('tr.content-item').length + ', header rows ' + elemTHRow.length);
+
+    elemTBody.children('tr.content-item').each(function() {
+
+        let elemRow = $(this);
+
+        if(elemRow.data('refdesDone')) return;
+        elemRow.data('refdesDone', true);
+
+        let elemCell = (layout === 'tree') ? null : $('<td></td>').prependTo(elemRow).addClass('refdes-toggle');
+
+        if(elemRow.hasClass('node')) return;
+
+        let item    = elemRow.data('item');
+        let value   = getRefDesFieldValue(item, columnRefDes, layout);
+        let entries = isBlank(value) ? [] : value.toString().split((value.toString().indexOf(';') >= 0) ? ';' : ',').map(function(entry) { return entry.trim(); }).filter(function(entry) { return entry !== ''; });
+
+        // Expected number of instances (trees : total quantity)
+        let expected = null;
+
+        if(columnCompare !== null) {
+            let compareValue = getRefDesFieldValue(item, columnCompare, layout);
+            if(!isBlank(compareValue)) {
+                let number = parseFloat(compareValue.toString().replace(',', '.'));
+                if(!isNaN(number)) expected = number;
+            }
+        }
+        // The quantity of the BOM entry is not necessarily a column of the view
+        else if(['quantity', 'qty'].includes((labelCompare || '').toString().trim().toLowerCase()) && !isBlank(item) && !isBlank(item.quantity)) {
+            let number = Number(item.quantity);
+            if(!isNaN(number)) expected = number;
+        }
+
+        // Trees : total quantities, the entries are listed per BOM entry
+        let factor = 1;
+        let actual = entries.length;
+
+        if(layout === 'tree' && expected !== null && !isBlank(item) && Number(item.quantity) > 0 && !isBlank(item.totalQuantity)) {
+            factor   = Number(item.totalQuantity) / Number(item.quantity);
+            expected = expected * factor;
+            actual   = actual   * factor;
+        }
+
+        elemRow.attr('data-refdes-toggle', entries.length);
+        elemRow.data('refdes', { entries : entries, expected : (expected === null) ? null : Math.round(expected * 1000) / 1000, actual : actual, perEntry : factor });
+
+        let elemLink = $('<span></span>').addClass('refdes-toggle').addClass('icon').addClass('icon-plus')
+            .attr('title', entries.length + ' reference designator' + ((entries.length === 1) ? '' : 's') + ((expected === null) ? '' : ' of ' + (Math.round(expected * 1000) / 1000 / factor) + ' expected'))
+            .click(function(e) {
+                e.stopPropagation();
+                e.preventDefault();
+                toggleRefDesRows(id, elemRow);
+            });
+
+        if(layout === 'tree') {
+            elemLink.addClass('tree-nav').prependTo(elemRow.children('td.tree-first-col').first());
+        } else elemLink.appendTo(elemCell);
+
+        if(expected !== null) {
+            if(actual > expected) elemLink.addClass('refdes-over');
+            else if(actual < expected) elemLink.addClass('refdes-under');
+        }
+
+    });
+
+}
+function toggleRefDesRows(id, elemRow) {
+
+    let elemNext = elemRow.next();
+
+    if(elemNext.hasClass('refdes-row')) {
+        elemNext.remove();
+        elemRow.removeClass('refdes-expanded');
+        elemRow.find('.refdes-toggle').removeClass('icon-minus').addClass('icon-plus');
+        return;
+    }
+
+    let refDes = elemRow.data('refdes');
+
+    if(isBlank(refDes)) return;
+
+    let layout   = getRefDesLayout(id);
+    let count    = refDes.entries.length;
+    let expected = refDes.expected;
+    let total    = count;
+    let limit    = count;
+
+    // Entries above the expected quantity are marked, missing ones get placeholders
+    if(expected !== null) {
+        limit = Math.round(expected / refDes.perEntry);
+        total = Math.max(count, limit);
+    }
+
+    // One row and one cell, the entries are displayed as divs inside of it
+    let elemSub = $('<tr></tr>').insertAfter(elemRow).addClass('refdes-row');
+
+    if(layout === 'tree') {
+        let level = Number(elemRow.attr('data-level')) + 1;
+        elemSub.attr('data-level', level).addClass('level-' + level);
+    }
+
+    let elemCell = $('<td></td>').appendTo(elemSub).addClass('refdes-cell').attr('colspan', elemRow.children('td').length);
+
+    if(total === 0) $('<div></div>').appendTo(elemCell).addClass('refdes-none').text('No reference designators defined');
+
+    for(let index = 0; index < total; index++) {
+
+        let isMissing = (index >= count);
+        let isOver    = (!isMissing && expected !== null && index >= limit);
+        let elemEntry = $('<div></div>').appendTo(elemCell).addClass('refdes-entry')
+            .attr('data-link'        , elemRow.attr('data-link'))
+            .attr('data-part-number' , elemRow.attr('data-part-number'))
+            .attr('data-refdes'      , isMissing ? '' : refDes.entries[index])
+            .attr('data-refdes-index', index + 1)
+            .text(isMissing ? 'Missing' : refDes.entries[index]);
+
+        if(isMissing) elemEntry.addClass('refdes-missing');
+        if(isOver   ) elemEntry.addClass('refdes-exceeding');
+
+        // Missing instances can only be dropped, existing ones follow the settings of the panel
+        if(settings[id].dragable && !isMissing) {
+            elemEntry.attr('draggable'  , 'true');
+            elemEntry.attr('ondragstart', settings[id].onDragStart);
+            elemEntry.attr('ondragend'  , settings[id].onDragEnd  );
+        }
+
+        if(settings[id].dropable) {
+            elemEntry.attr('ondragenter', settings[id].onDragEnter);
+            elemEntry.attr('ondragover' , settings[id].onDragOver );
+            elemEntry.attr('ondragleave', settings[id].onDragLeave);
+            elemEntry.attr('ondrop'     , settings[id].onDrop     );
+        }
+
+    }
+
+    elemRow.addClass('refdes-expanded');
+    elemRow.find('.refdes-toggle').removeClass('icon-plus').addClass('icon-minus');
 
 }
 function genTreeHeaders(id, elemTHead) {
@@ -4301,22 +4651,98 @@ function genTreeHeaders(id, elemTHead) {
     }
 
     $('<th></th>').appendTo(elemTHRow)
-        .html('Item');
+        .html('Item')
+        .attr('data-id', 'descriptor').attr('data-title', 'Item').attr('data-type', 'string');
+
+}
+//TODO : alignment of genBOMRows and genTreeRows : replaces the tbody creation formerly done in genBOMRows
+function genTreeTBody(id, elemTable) {
+
+    return $('<tbody></tbody>').appendTo(elemTable).attr('id', id + '-tbody').addClass('tree-tbody').addClass('bom-tbody');
 
 }
 function genTreeRows(id, elemTBody, items) {   
 
-    if(isBlank(settings[id].skipRootItem  )) settings[id].skipRootItem = true;
-    if(isBlank(settings[id].hideTreeNumber)) settings[id].hideTreeNumber =  true;
+    if(elemTBody == null) elemTBody = $('#' + id + '-tbody');
+
+    settings[id].skipRootItem   = settings[id].skipRootItem   || true;
+    settings[id].hideTreeNumber = settings[id].hideTreeNumber || true;
 
     let index = (settings[id].skipRootItem) ? 1 : 0;
+
+    //TODO : alignment of genBOMRows and genTreeRows : state variables moved here from genBOMRows
+    let firstLeaf = true;
+    let hideLevel = -1;
 
     for(index; index < items.length; index++) {
 
         let item = items[index];
 
-        let elemRow = genTreeRow(id, item); 
+        //TODO : alignment of genBOMRows and genTreeRows : filtering by hideItems / hideChildren / workspacesIn / workspacesEx moved here from genBOMRows
+        let hideItem      = false;
+        let classesList   = [];
+        let hideItemsList = settings[id].hideItems    || [];
+        let hideChildList = settings[id].hideChildren || [];
+        let workspacesIn  = settings[id].workspacesIn || [];
+        let workspacesEx  = settings[id].workspacesEx || [];
+        let details       = item.details || {};
+
+        if(item.level <= hideLevel) {
+            hideLevel = -1;
+            hideItem  = false;
+        } else if(hideLevel > -1) { hideItem = true; }
+
+        for(let filter of hideItemsList) {
+            if(details[filter.fieldId] == filter.value) {
+                hideItem  = true;
+                hideLevel = item.level;
+                break;
+            }
+        }
+
+        if(!hideItem) {
+            for(let filter of hideChildList) {
+                if(details[filter.fieldId] == filter.value) {
+                    item.hasChildren = false;
+                    hideLevel        = item.level;
+                    if(filter.hasOwnProperty('className')) classesList.push(filter.className);
+                    break;
+                }
+            }
+        }
+
+        if(hideItem) {
+            item.hidenItem = true;
+            continue;
+        }
+
+        //TODO : alignment of genBOMRows and genTreeRows : revision suffix and workspace filters moved here from genBOMRows
+        if(settings[id].hideDescriptorRev && !isBlank(item.title)) item.title = item.title.split(' [REV')[0];
+
+        if((workspacesIn.length > 0) || (workspacesEx.length > 0)) {
+
+            let workspaceLink = (item.link || '').split('/items/')[0];
+            let workspaceName = '';
+
+            if(!isBlank(settings[id].workspaces)) {
+                for(let ws of settings[id].workspaces.items) if(ws.link === workspaceLink) { workspaceName = ws.title; break; }
+            }
+
+            if((workspacesIn.length > 0) && (!workspacesIn.includes(workspaceName))) continue;
+            if((workspacesEx.length > 0) && ( workspacesEx.includes(workspaceName))) continue;
+
+        }
+
+        let elemRow = genTreeRow(id, item);
             elemRow.appendTo(elemTBody);
+
+        //TODO : alignment of genBOMRows and genTreeRows : first-leaf and custom classes of hideChildren filters moved here from genBOMRows
+        if(!item.hasChildren) {
+            if(firstLeaf) elemRow.addClass('first-leaf');
+            firstLeaf = false;
+        }
+
+        for(let className of classesList) elemRow.addClass(className);
 
         // let elemRow = $('<tr></tr>').appendTo(elemTBody)
         //     .attr('data-part-number', item.partNumber)
@@ -4369,17 +4795,27 @@ function genTreeRows(id, elemTBody, items) {
     }
 
 }
-function genTreeRow(id, item) {
+function genTreeRow(id, item, level, flagNew) {
+
+    item = item || {
+        partNumber : '',
+        link       : '',
+        title      : '',
+        level      : level || 1
+    }
+
+    flagNew = flagNew || false;
 
     let elemRow = $('<tr></tr>')
         .attr('data-part-number', item.partNumber)
         .attr('data-link'       , item.link)
         .attr('data-title'      , item.title)
-        .attr('data-title'      , item.title)
         .attr('data-level'      , item.level)
         .addClass('level-' + item.level)
         .addClass('content-item')
         .addClass('tree-item')
+        //TODO : alignment of genBOMRows and genTreeRows : class bom-item added as used by BOM styles and selectors
+        .addClass('bom-item')
         .click(function (e) {
             clickContentItem(e, $(this));
         }).dblclick(function(e) {
@@ -4388,6 +4824,26 @@ function genTreeRow(id, item) {
             if(!isBlank(settings[id].onDblClickItem)) settings[id].onDblClickItem($(this));
             else if(settings[id].openOnDblClick) openItemByLink($(this).attr('data-link'));
         });
+
+    //TODO : alignment of genBOMRows and genTreeRows : BOM data attributes moved here from genBOMRows, only set if available in the item
+    const bomAttributes = {
+        'data-number'        : item.number,
+        'data-number-path'   : item.path,
+        'data-level-path'    : item.numberPath,
+        'data-revision'      : item.revision,
+        'data-dmsId'         : isBlank(item.link) ? undefined : item.link.split('/')[6],
+        'data-root-link'     : item.root,
+        'data-parent'        : item.linkParent,
+        'data-edgeId'        : item.edgeId,
+        'data-quantity'      : item.quantity,
+        'data-total-quantity': item.totalQuantity,
+        'data-modelid'       : item.modelId,
+        'data-componentid'   : item.componentId
+    }
+
+    for(let [key, value] of Object.entries(bomAttributes)) {
+        if(typeof value !== 'undefined') elemRow.attr(key, value);
+    }
 
     if(!isBlank(item.domProperties)) {
         for(domProperty of item.domProperties) {
@@ -4426,7 +4882,8 @@ function genTreeRow(id, item) {
 
     $('<td></td>').appendTo(elemRow).addClass('tree-color');
 
-    let elemFirstCol = $('<td></td>').appendTo(elemRow).addClass('tree-first-col');
+    //TODO : alignment of genBOMRows and genTreeRows : class bom-first-col added as used by BOM styles and selectors
+    let elemFirstCol = $('<td></td>').appendTo(elemRow).addClass('tree-first-col').addClass('bom-first-col');
 
     if(item.hasChildren) {
         elemRow.addClass('node');
@@ -4457,14 +4914,75 @@ function genTreeRow(id, item) {
     if(settings[id].treeShowRestricted) {
         $('<td></td>').appendTo(elemRow)
             .addClass('tree-icon')
-            .addClass('tree-column-locks');
+            .addClass('tree-column-locks')
+            //TODO : alignment of genBOMRows and genTreeRows : class bom-column-locks added to match genBOMHeaders
+            .addClass('bom-column-locks');
     }
 
     genTreeRowCells(id, item, elemRow, elemFirstCol);
+    genTreeRowActions(id, elemFirstCol);
+
+    if(flagNew) treeSetItemChanged(elemRow);
+
+    elemRow.data('item', item);
 
     // $('<span></span>').appendTo(elemFirstCol).addClass('tree-title').html(item.title);
 
     return elemRow;
+
+}
+function genTreeRowActions(id, elemRow) {
+
+    if(!settings[id].editStructure) return;
+
+    let elemActions = $('<div></div>').appendTo(elemRow)
+        .addClass('tree-actions')
+        .addClass('content-item-actions');
+
+    if(settings[id].openSelectedInPLM) {
+        $('<div></div>').appendTo(elemActions)
+            .addClass('content-item-action-open')
+            .addClass('button')
+            .addClass('icon')
+            .addClass('icon-open')
+            .click(function(e) {
+                e.stopPropagation();
+                openItemByLink($(this).closest('.content-item').attr('data-link'));
+            });
+    }
+
+    $('<div></div>').appendTo(elemActions)
+        .addClass('content-item-action-add')
+        .addClass('button')
+        .addClass('icon')
+        .addClass('icon-create')        
+        .click(function(e) {
+            e.stopPropagation();
+            treeAddRow(id, $(this));
+            treeUpdateNumbersAndLevels(id);
+        });     
+
+    $('<div></div>').appendTo(elemActions)
+        .addClass('content-item-action-delete')
+        .addClass('button')
+        .addClass('icon')
+        .addClass('icon-delete')
+        .click(function(e) {
+            e.stopPropagation();
+            treeDeleteNode($(this));
+            treeUpdateNumbersAndLevels(id);
+        });        
+
+    $('<div></div>').appendTo(elemActions)
+        .addClass('content-item-action-undelete')
+        .addClass('button')
+        .addClass('icon')
+        .addClass('icon-undo')
+        .click(function(e) {
+            e.stopPropagation();
+            treeUndeleteNode($(this));
+            treeUpdateNumbersAndLevels(id);
+        });        
 
 }
 function genTreeRowCells(id, item, elemRow, elemFirstCol) {
@@ -4508,8 +5026,14 @@ function genTreeRowCells(id, item, elemRow, elemFirstCol) {
                 // if(column.fieldTab === 'STANDARD_BOM') value = getBOMEdgeValue(edge, column.__self__.urn, null, '');
                 // else value = getBOMCellValue(edge.child, column.__self__.urn, bom.nodes, 'title');
 
-                elemCell.html(value)
-                    .addClass('bom-column-'  + column.fieldId.toLowerCase())
+                //TODO : alignment of genBOMRows and genTreeRows : formula field handling moved here from genBOMRowCells
+                if(column.formulaField) {
+                    elemCell.addClass('field-computed');
+                    elemCell.addClass('no-scrollbar');
+                    elemCell.html($('<div></div>').html(value).text());
+                } else elemCell.html(value);
+
+                elemCell.addClass('bom-column-'  + column.fieldId.toLowerCase())
                     .addClass('tree-column-' + column.fieldId.toLowerCase());
 
             }
@@ -4767,48 +5291,352 @@ function treeResetPath(id) {
     elemPath.html('').addClass('tree-path-empty');
     
 }
-function treeSaveChanges(id, callback) {
+function treeAddRow(id, elemClicked) {
 
-    let elemTBody   = $('#' + id + '-tbody');
-    let requests    = [];
-    let updateLinks = [];
-    let elements    = [];
+    let elemCurrent = elemClicked.closest('.content-item');
+    let nextLevel   = Number(elemCurrent.attr('data-level')) + 1;
+    let elemNewRow  = genTreeRow(id, null, nextLevel, true);
+    let children    = treeGetItemChildren(elemCurrent, false);
+
+    if(children.length === 0) {
+        elemNewRow.insertAfter(elemCurrent);
+    } else elemNewRow.insertAfter(children[children.length - 1]);
+
+    treeToggleItemNodeClass(elemCurrent);
+
+    return elemNewRow;
+
+}
+function treeDeleteNode(elemClicked) {
+
+    let elemRow    = elemClicked.closest('.content-item');
+    let link       = elemRow.attr('data-link');
+    let children   = treeGetItemChildren(elemRow, false);
+    let elemParent = treeGetItemParent(elemRow);
+
+    if(link === '') {
+        elemRow.remove();
+        for(let child of children) child.remove();
+    } else {
+         elemRow.addClass('deleted');
+        for(let child of children) child.addClass('deleted');
+    }
+
+    if(elemParent !== null) treeToggleItemNodeClass(elemParent);
+
+}
+function treeUndeleteNode(elemClicked) {
+
+    let elemRow    = elemClicked.closest('.content-item');
+    let children   = treeGetItemChildren(elemRow, false);
+    let elemParent = treeGetItemParent(elemRow);
+
+    elemRow.removeClass('deleted');
+    for(let child of children) child.removeClass('deleted');
+
+    if(elemParent !== null) treeToggleItemNodeClass(elemParent);
+
+}
+function treeUpdateNumbersAndLevels(id) {
+
+    let numbers   = [];
+    let elemTBody = $('#' + id + '-tbody');
 
     elemTBody.children('.content-item').each(function() {
 
-        let elemRow      = $(this);
-        let elemsChanged = elemRow.children('.changed');
-        let link         = elemRow.attr('data-link');
+        const elemRow    = $(this);
+        const elemNumber = elemRow.find('.tree-number');
+        const rowLevel   = Number(elemRow.attr('data-level'));
+        const nextLevel  = (numbers.length < rowLevel);
 
-        if(elemsChanged.length > 0) {
-            if(!updateLinks.includes(link)) {
+        if(elemRow.hasClass('deleted')) {
 
-                updateLinks.push(link);
+            elemNumber.html('');
 
-                let params = { 
-                    link     : link,
-                    sections : settings[id].sections,
-                    fields   : []
-                };
+        } else {
 
-                elemsChanged.each(function() {
-                    let elemField = $(this);
-                    params.fields.push(getFieldValue(elemField));
-                    elements.push(elemField);
-                });
-
-                requests.push($.post('/plm/edit', params));
-
+            if(nextLevel) {
+                numbers.push(1);
+            } else {
+                numbers[rowLevel - 1]++;
+                numbers.splice(rowLevel);
             }
+
+            let result = numbers.join(".");
+
+            if(rowLevel === 1) result = '1.' + result;
+
+            elemNumber.html(result);
+            elemRow.attr('data-position', numbers[numbers.length - 1]);
+
         }
 
     });
 
-    Promise.all(requests).then(function(responses) {
-        printResponsesErrorMessagesToConsole(responses);
-        for(let element of elements) element.removeClass('changed');
-        callback();
-    });
+}
+function treeSaveChanges(id, callback) {
+
+    if(settings[id].editStructure) {
+
+        treeUpdateNumbersAndLevels(id);
+        setSaveActions(id);
+        hideMessage();
+        showSaveDialog(settings[id].saveActions);
+        treeRunSaveActionCreate(id);
+
+    } else {
+
+        let elemTBody   = $('#' + id + '-tbody');
+        let requests    = [];
+        let updateLinks = [];
+        let elements    = [];
+
+        elemTBody.children('.content-item').each(function() {
+
+            let elemRow      = $(this);
+            let elemsChanged = elemRow.children('.changed');
+            let link         = elemRow.attr('data-link');
+
+            if(elemsChanged.length > 0) {
+                if(!updateLinks.includes(link)) {
+
+                    updateLinks.push(link);
+
+                    let params = { 
+                        link     : link,
+                        sections : settings[id].sections,
+                        fields   : []
+                    };
+
+                    elemsChanged.each(function() {
+                        let elemField = $(this);
+                        params.fields.push(getFieldValue(elemField));
+                        elements.push(elemField);
+                    });
+
+                    requests.push($.post('/plm/edit', params));
+
+                }
+            }
+
+        });
+
+        Promise.all(requests).then(function(responses) {
+            printResponsesErrorMessagesToConsole(responses);
+            for(let element of elements) element.removeClass('changed');
+            callback();
+        });
+
+    }
+
+}
+function treeRunSaveActionCreate(id) {
+
+    const action = settings[id].saveActions.create;
+    let pending  = updateSaveProgressBar(action);
+    let requests = [];
+    let elements = [];
+
+    if(pending.length === 0) { treeRunSaveActionEdit(id); }
+    else {
+        
+        pending.each(function() {
+
+            if(requests.length < action.maxRequests) {
+
+                let elemItem = $(this);
+                let params   = {
+                    wsId     : settings[id].workspaceId,
+                    sections : settings[id].sections,
+                    fields   : []
+                }
+
+                elemItem.find('.field-editable').each(function() {
+                    const field = getFieldValue($(this));
+                    params.fields.push({ 
+                        fieldId : field.fieldId,
+                        value    : field.value
+                     });
+                });
+
+                console.log(params);
+
+                requests.push($.post('/plm/create', params));
+                elements.push(elemItem);                
+
+            }
+
+        });
+
+        Promise.all(requests).then(function(responses) {
+
+            for(let response of responses) {
+                if(response.error) {
+                    showErrorMessage('Error', response.data.message);
+                    endSaveProcessing();
+                }
+            }      
+
+            storeNewItemLinks(action, elements, responses);
+            treeRunSaveActionCreate(id); 
+
+        });
+
+    }
+
+}
+function treeRunSaveActionEdit(id) {      
+    
+    const action = settings[id].saveActions.edit;
+    let pending  = updateSaveProgressBar(action);
+    let requests = [];
+
+    if(pending.length === 0) { treeRunSaveActionRemove(id); }
+    else {
+
+        pending.each(function() {
+
+            if(requests.length < action.maxRequests) {
+
+                let elemItem   = $(this);
+                let params     = {
+                    link     : elemItem.attr('data-link'),
+                    sections : settings[id].sections,
+                    fields   : []
+                }
+
+                elemItem.find('.field-editable').each(function() {
+                    const field = getFieldValue($(this));
+                    params.fields.push({ 
+                        fieldId : field.fieldId,
+                        value    : field.value
+                     });
+                });                
+
+                if(params.fields.length > 0) {
+                    requests.push($.post('/plm/edit', params));
+                }
+                elemItem.removeClass(action.className)
+                treeSetItemUnchanged(elemItem);
+
+            }
+
+        });
+
+        Promise.all(requests).then(function(responses) { treeRunSaveActionEdit(id); });
+
+    }
+    
+}
+function treeRunSaveActionRemove(id) {
+
+    const action = settings[id].saveActions.remove;
+    let pending  = updateSaveProgressBar(action);
+    let requests = [];
+
+    if(pending.length === 0) { treeRunSaveActionLink(id); }
+    else {
+        
+        pending.each(function() {
+
+            if(requests.length < action.maxRequests) {
+
+                let elemItem   = $(this);
+                let linkParent = elemItem.attr('data-parent');
+ 
+                if(!isBlank(linkParent)) {
+                    requests.push($.post('/plm/bom-remove', {
+                        link   : linkParent,
+                        edgeId : elemItem.attr('data-edgeid')
+                    }));
+                }
+
+                elemItem.remove();
+
+            }
+
+        });
+
+        Promise.all(requests).then(function() { treeRunSaveActionRemove(id); });        
+
+    }
+
+}  
+function treeRunSaveActionLink(id) {
+
+    const action = settings[id].saveActions.link;
+    let pending  = updateSaveProgressBar(action);
+    let requests = [];
+    let elements = [];
+
+    if(pending.length === 0) {        
+        
+        endSaveProcessing();
+        treeSetAllItemsUnchanged(id);
+
+    } else {
+        
+        pending.each(function() {
+
+            if(requests.length < action.maxRequests) {
+
+                const elemItem      = $(this);
+                const link          = elemItem.attr('data-link');
+                const edgeId        = elemItem.attr('data-edgeid');
+                const linkPLMParent = elemItem.attr('data-parent');
+                const number        = elemItem.attr('data-number');
+                const position      = elemItem.attr('data-position');
+                const elemParent    = treeGetItemParent(elemItem);
+                const linkDOMParent = (elemParent !== null) ? elemParent.attr('data-link') : settings[id].link;
+
+                let params = {
+                    linkParent : linkDOMParent,
+                    linkChild  : link,
+                    number     : position,
+                    pinned     : false
+                };
+
+                if(linkPLMParent === linkDOMParent) {
+                    if(position !== number) {
+                
+                        params.edgeId     = edgeId,
+
+                        requests.push($.post('/plm/bom-update', params));
+
+                        elemItem.removeClass(action.className);
+                        elemItem.attr('data-number', position);
+
+                    }
+                } else {
+
+                    requests.push($.post('/plm/bom-add', params));
+                    elements.push(elemItem);
+
+                    if(!isBlank(linkPLMParent)) {
+                        requests.push($.post('/plm/bom-remove', {
+                            link   : linkPLMParent,
+                            edgeId : edgeId
+                        }));
+                    }
+
+                }
+            }
+        });
+
+        Promise.all(requests).then(function(responses) {
+
+            for(let response of responses) {
+                if(response.error) {
+                    showErrorMessage('Error', response.data.message);
+                    endSaveProcessing();
+                }
+            }
+
+            storeNewBOMEdgeId(action, elements, responses);
+            treeRunSaveActionLink(id);
+
+        });
+    }
 
 }
 function treeScrollToTop(id) {
@@ -6151,6 +6979,13 @@ function treeToggleItemNodeClass(elemItem) {
     }
 
 }
+function treeSetItemLevelClass(elem, level) {
+
+    for(let level = 1; level < 100; level++)  elem.removeClass('level-' + level);
+    
+    elem.addClass('level-' + level);
+
+}
 function treeSetItemChanged(elemItem) {
 
     if(elemItem       === null) return;
@@ -6159,7 +6994,7 @@ function treeSetItemChanged(elemItem) {
     let elemChangeIndicator = elemItem.find('.tree-change-indicator');
     
     if(elemChangeIndicator.length === 0) {
-        let elemCellLast = elemItem.children().last();
+        let elemCellLast = elemItem.children('.tree-first-col');
         elemChangeIndicator = $('<span></span>').appendTo(elemCellLast).addClass('tree-change-indicator');
     }
 
@@ -6248,9 +7083,12 @@ function genTiles(id, items) {
     let elemGroupList;
     let groupName   = null;
     let elemContent = $('#' + id + '-content');
-    let countPrev   = elemContent.children('.content-item').length ;
+    let countPrev   = elemContent.find('.content-item').length ;
     let count       = countPrev + 1;
-    
+
+    // Fields available for dynamic grouping, sorting and filtering (see enablePanelControls)
+    if(countPrev === 0 || isBlank(settings[id].tileFields)) settings[id].tileFields = [];
+
     if(!isBlank(settings[id].groupBy)) {
         sortArray(items, 'group', 'string', 'ascending');
         elemContent.addClass('contains-groups');
@@ -6346,6 +7184,8 @@ function genTiles(id, items) {
             }
         }
 
+        setTileViewValues(id, elemTile, item);
+
         elemTile.click(function(e) {
             clickContentItem(e, $(this));
         }).dblclick(function(e) {
@@ -6376,12 +7216,66 @@ function genTiles(id, items) {
     if(settings[id].mode !== 'initial') {
 
         elemContent.show();
-        let elemFirstNew = elemContent.children('.content-item:eq(' + countPrev + ')');
-            elemFirstNew.get(0).scrollIntoView({ behavior : 'smooth', block: 'start', container : 'nearest' });
+        let elemFirstNew = elemContent.find('.content-item:eq(' + countPrev + ')');
+        if(elemFirstNew.length > 0) elemFirstNew.get(0).scrollIntoView({ behavior : 'smooth', block: 'start', container : 'nearest' });
 
     }
 
-    addTilesListImages(id); 
+    addTilesListImages(id);
+
+}
+function setTileViewValues(id, elemTile, item) {
+
+    // Remembers the values of a genTiles tile by field, so that tiles can be grouped, sorted and filtered
+    let entries = [{ fieldId : 'title', title : 'Title', value : item.title }];
+
+    if(!isBlank(item.pretitle)) entries.push({ fieldId : 'pretitle', title : 'Pretitle', value : item.pretitle });
+    if(!isBlank(item.subtitle)) entries.push({ fieldId : 'subtitle', title : 'Subtitle', value : item.subtitle });
+    if(!isBlank(item.status  )) entries.push({ fieldId : 'status'  , title : 'Status'  , value : item.status   });
+
+    if(settings[id].tileRevision) entries.push({ fieldId : 'revision', title : 'Revision', value : item.revision });
+
+    if(!isBlank(item.details)) {
+        item.details.forEach(function(detail, index) {
+            let label = detail.label || detail.prefix || '';
+            entries.push({
+                fieldId : 'detail-' + (isBlank(label) ? index : label),
+                title   : isBlank(label) ? 'Detail ' + (index + 1) : label,
+                value   : detail.value
+            });
+        });
+    }
+
+    setPanelTileViewValues(id, elemTile, entries);
+
+}
+function setPanelTileViewValues(id, elemTile, entries) {
+
+    // entries : [{ fieldId, title, value, sort }] where the optional sort value (number or text) is used instead of the displayed value when sorting
+    if(!settings[id].grouping && !settings[id].sorting && !settings[id].filtering) return;
+    if(!Array.isArray(settings[id].tileFields)) settings[id].tileFields = [];
+
+    let values = {};
+    let sorts  = {};
+
+    for(let entry of entries) {
+
+        let value = entry.value;
+
+        if(isBlank(value)) value = '';
+        if(typeof value === 'object') value = isBlank(value.title) ? '' : value.title;
+
+        values[entry.fieldId] = $('<div></div>').html(String(value)).text().trim();
+
+        if(entry.sort !== undefined && entry.sort !== null) sorts[entry.fieldId] = entry.sort;
+
+        if(!settings[id].tileFields.some(function(field) { return field.fieldId === entry.fieldId; })) {
+            settings[id].tileFields.push({ fieldId : entry.fieldId, title : entry.title });
+        }
+
+    }
+
+    elemTile.data('view-values', values).data('view-sort', sorts);
 
 }
 function genSingleTile(params, panelSettings) {
@@ -6740,6 +7634,7 @@ function genTable(id, items) {
     let editableFields = (settings[id].editable) ? getEditableFields(settings[id].columns) : [];
 
     genTableRows(id, elemTBody, items, editableFields);
+    genRefDesColumn(id, $('#' + id + '-thead'));
 
     updatePanelCalculations(id);
 
@@ -6767,8 +7662,10 @@ function genTableHeaders(id, elemTHead) {
     if(settings[id].expandContents) $('<th></th>').appendTo(elemTHRow);
 
     if(settings[id].number    ) $('<th></th>').appendTo(elemTHRow).addClass('content-column-number'    ).html('Nr');
-    if(settings[id].descriptor) $('<th></th>').appendTo(elemTHRow).addClass('content-column-descriptor').html('Item');
-    if(settings[id].quantity  ) $('<th></th>').appendTo(elemTHRow).addClass('content-column-quantity'  ).html('Qty');
+    if(settings[id].descriptor) $('<th></th>').appendTo(elemTHRow).addClass('content-column-descriptor').html('Item')
+        .attr('data-id', 'descriptor').attr('data-title', 'Item').attr('data-type', 'string');
+    if(settings[id].quantity  ) $('<th></th>').appendTo(elemTHRow).addClass('content-column-quantity'  ).html('Qty')
+        .attr('data-id', 'quantity').attr('data-title', 'Qty').attr('data-type', 'float');
 
     if(!settings[id].hideTableColumns) {
 
@@ -6776,6 +7673,9 @@ function genTableHeaders(id, elemTHead) {
             
             $('<th></th>').appendTo(elemTHRow)
                 .html(column.displayName)
+                .attr('data-id', column.fieldId)
+                .attr('data-title', column.displayName)
+                .attr('data-type', getPanelColumnDataType(column))
                 .addClass('content-column-' + column.fieldId.toLowerCase());
 
         }
@@ -6784,6 +7684,25 @@ function genTableHeaders(id, elemTHead) {
 
     if(settings[id].tableTotals) genTableTotals(elemTHead, settings[id]);
     if(settings[id].tableRanges) genTableRanges(elemTHead, settings[id]);
+
+}
+function getPanelColumnDataType(column) {
+
+    const types = {
+        'Single Line Text'          : 'string',
+        'Date'                      : 'date',
+        'Integer'                   : 'integer',
+        'Float'                     : 'float',
+        'Money'                     : 'money',
+        'Paragraph'                 : 'paragraph',
+        'Paragraph w/o Line Breaks' : 'paragraph-nlb',
+        'Check Box'                 : 'checkbox',
+        'Image'                     : 'image'
+    };
+
+    if(isBlank(column.type)) return 'string';
+
+    return types[column.type.title] || 'string';
 
 }
 function genTableTotals(elemTHead, params) {
@@ -6863,6 +7782,8 @@ function genTableRows(id, elemTBody, items, editableFields) {
                 if(!isBlank(settings[id].onDblClickItem)) settings[id].onDblClickItem($(this));
                 else if(settings[id].openOnDblClick) openItemByLink($(this).attr('data-link'));
             });
+
+        elemRow.data('item', item);
 
         if(!isBlank(item.edge)) elemRow.attr('data-edge', item.edge);
         if(!isBlank(item.root)) elemRow.attr('data-root-link', item.root);
@@ -7117,6 +8038,2538 @@ function collapseAllTableGroups(id) {
 }
 
 
+// Set Alternate Layouts
+function applyDisplayMode(id) {
+
+    let elemPanel = $('#' + id);
+    
+    elemPanel.removeClass('display-mode-table')
+        .removeClass('display-mode-rotated')
+        .removeClass('display-mode-singe');
+
+    elemPanel.addClass('display-mode-' + settings[id].tableDisplayMode);
+
+    switch(settings[id].panelClassName) {
+     
+        case 'grid': 
+            applyGridLayout(id);
+            break;
+
+    }
+
+}
+
+
+// Panel Controls : DYNAMIC GROUPING, SORTING & FILTERING -------------------------------
+// Lets users group the rows of a table panel by one or more columns
+// (enabled per panel with setting 'grouping'). The functions work on
+// the rendered table (thead th[data-id] / tbody tr.content-item) so
+// they can be reused by any panel that renders a table.
+//
+// Note: collapsed rows get the class 'group-collapsed' and not 'hidden',
+// as 'hidden' marks deleted rows in grid panels.
+// --------------------------------------------------------------------------------------
+const GROUPING_SEPARATOR      = '␟';
+const GROUPING_NUMERIC_TYPES  = ['integer', 'float', 'money'];
+const GROUPING_EXCLUDED_TYPES = ['image', 'paragraph', 'paragraph-nlb'];
+
+function toggleViewControlsPanel(id) {
+
+    let elemTop  = $('#' + id);
+    let elemSide = $('#' + id + '-view-controls-panel');
+
+    if(elemSide.length > 0 && elemTop.hasClass('with-view-controls-panel')) {
+        elemTop.removeClass('with-view-controls-panel');
+        elemSide.remove();
+        $('#' + id + '-action-grouping').removeClass('open');
+        closePanelFilterPopover();
+        return;
+    }
+
+    elemTop.addClass('with-view-controls-panel');
+    $('#' + id + '-action-grouping').addClass('open');
+
+    renderViewControlsPanel(id);
+
+}
+function closePanelFilterPopover() {
+
+    $('.panel-filter-popover').remove();
+    $(document).off('mousedown.panelfilter keyup.panelfilter');
+
+}
+function renderViewControlsPanel(id) {
+
+    let elemTop = $('#' + id);
+
+    if(!elemTop.hasClass('with-view-controls-panel')) return;
+
+    let elemSide = $('#' + id + '-view-controls-panel');
+
+    if(elemSide.length === 0) elemSide = $('<div></div>').appendTo(elemTop).attr('id', id + '-view-controls-panel').addClass('view-controls-panel');
+
+    elemSide.html('');
+
+    let scrollTop  = elemSide.children('.view-controls-panel-body').scrollTop() || 0;
+    let columns    = getPanelGroupingColumns(id).filter(function(column) { return column.groupable; });
+    let elemHeader = $('<div></div>').appendTo(elemSide).addClass('view-controls-panel-header');
+
+    $('<div></div>').appendTo(elemHeader).addClass('view-controls-panel-title').html('View Options');
+    $('<div></div>').appendTo(elemHeader).addClass('button').addClass('icon').addClass('xs').html('close')
+        .attr('title', 'Close')
+        .click(function() { toggleViewControlsPanel(id); });
+
+    let elemBody = $('<div></div>').appendTo(elemSide).addClass('view-controls-panel-body');
+
+    // Grouping
+    if(settings[id].grouping) {
+
+        let levels      = settings[id].groupLevels;
+        let elemSection = genViewControlsPanelSection(elemBody, 'Grouping');
+
+        genViewControlsPanelLevelList(elemSection, 
+            levels.map(function(fieldId) { return { title : getPanelColumnTitle(columns, fieldId) }; }),
+            'No grouping active. Use the group icon in a column header or add a level below.',
+            {
+                move   : function(from, to) { movePanelGroupLevel(id, from, to); },
+                remove : function(index   ) { removePanelGroupLevel(id, index); }
+            }
+        );
+
+        // if(levels.length > 0) {
+        //     let elemLinks = $('<div></div>').appendTo(elemSection.children('.view-controls-panel-levels')).addClass('grouping-section-links');
+        //     $('<span></span>').appendTo(elemLinks).html('Expand all'  ).click(function() { expandAllPanelGroups(id);   });
+        //     $('<span></span>').appendTo(elemLinks).html('Collapse all').click(function() { collapseAllPanelGroups(id); });
+        // }        
+
+        genViewControlsPanelAddSelect(elemSection, 'Add grouping level ...', columns, levels, function(fieldId) { addPanelGroupLevel(id, fieldId); });
+
+    }
+
+    // Sorting
+    if(settings[id].sorting) {
+
+        let levels      = settings[id].sortLevels;
+        let elemSection = genViewControlsPanelSection(elemBody, 'Sorting');
+
+        genViewControlsPanelLevelList(elemSection, 
+            levels.map(function(level) { return { title : getPanelColumnTitle(columns, level.fieldId), direction : level.direction }; }),
+            'No sorting active. Use the sort icon in a column header or add a level below.',
+            {
+                move      : function(from, to) { movePanelSortLevel(id, from, to); },
+                remove    : function(index   ) { removePanelSortLevel(id, index); },
+                direction : function(index   ) { togglePanelSortDirection(id, index); }
+            }
+        );
+
+        genViewControlsPanelAddSelect(elemSection, 'Add sort level ...', columns, levels.map(function(level) { return level.fieldId; }), function(fieldId) { addPanelSortLevel(id, fieldId); });
+
+    }
+
+    // Filtering
+    if(settings[id].filtering) {
+
+        let filtered    = Object.keys(settings[id].filterLevels);
+        let elemSection = genViewControlsPanelSection(elemBody, 'Filtering');
+        let elemList    = $('<div></div>').appendTo(elemSection).addClass('view-controls-panel-levels');
+
+        if(filtered.length > 0) {
+            $('<span></span>').appendTo($('<div></div>').appendTo(elemSection.children('.grouping-section-title')).addClass('grouping-section-links'))
+                .html('Clear filters')
+                .click(function() { clearPanelFilters(id); });
+        } else {
+            $('<div></div>').appendTo(elemList).addClass('view-controls-panel-empty')
+                .html('No filters active. Use the filter icon in a column header or add a filter below.');
+        }
+
+        for(let fieldId of filtered) {
+
+            let values    = settings[id].filterLevels[fieldId];
+            let elemLevel = $('<div></div>').appendTo(elemList).addClass('view-controls-panel-level');
+
+            $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-title').html(getPanelColumnTitle(columns, fieldId));
+            $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-summary').html(values.length + ((values.length === 1) ? ' value' : ' values'));
+
+            $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-action').html('edit').attr('title', 'Edit the values shown')
+                .click(function() { openPanelFilterPopover(id, fieldId, $(this)); });
+
+            $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-action').html('close').attr('title', 'Remove this filter')
+                .click(function() { setPanelColumnFilter(id, fieldId, null); });
+
+        }
+
+        genViewControlsPanelAddSelect(elemSection, 'Add filter ...', columns, filtered, function(fieldId, elemSelect) {
+            openPanelFilterPopover(id, fieldId, elemSelect);
+        });
+
+    }
+
+    // Charts
+    if(settings[id].charts) {
+
+        let levels      = settings[id].chartLevels;
+        let elemSection = genViewControlsPanelSection(elemBody, 'Charts');
+
+        genViewControlsPanelLevelList(elemSection,
+            levels.map(function(level) { return { title : getPanelColumnTitle(columns, level.fieldId) }; }),
+            'No charts. Use the chart icon in a column header or add a chart below.',
+            {
+                move   : function(from, to) { movePanelChart(id, from, to); },
+                remove : function(index   ) { removePanelChart(id, levels[index].fieldId); }
+            }
+        );
+
+        genViewControlsPanelAddSelect(elemSection, 'Add chart ...', columns, levels.map(function(level) { return level.fieldId; }), function(fieldId) { addPanelChart(id, fieldId); });
+
+        if(settings[id].multiSelect) {
+
+            let elemOption = $('<label></label>').appendTo(elemSection).addClass('view-controls-panel-option');
+
+            $('<input type="checkbox"></input>').appendTo(elemOption)
+                .prop('checked', settings[id].chartSelectedOnly)
+                .change(function() { setPanelChartsSelectedOnly(id, $(this).prop('checked')); });
+
+            $('<span></span>').appendTo(elemOption).html('Charts show selected data only');
+
+        }
+
+    }
+
+    elemBody.scrollTop(scrollTop);
+
+    // Footer
+    let elemFooter = $('<div></div>').appendTo(elemSide).addClass('view-controls-panel-footer');
+    let isSaved    = isViewControlPanelPreferenceSaved(id);
+    let isActive   = hasPanelViewActive(id);
+    
+    $('<div></div>').appendTo(elemFooter).addClass('view-controls-panel-footer-status')
+    .html(isSaved ? (isActive ? 'Matches your saved preferences' : 'Nothing active or saved') : 'Not saved');
+    
+    let elemActions = $('<div></div>').appendTo(elemFooter).addClass('view-controls-panel-footer-actions');
+
+    $('<div></div>').appendTo(elemActions).addClass('button').html('Clear All')
+        .toggleClass('disabled', !isActive)
+        .click(function() { clearPanelView(id); });
+
+    $('<div></div>').appendTo(elemActions).addClass('button').addClass('default').html('Save')
+        .attr('title', 'Remember this view for this application')
+        .toggleClass('disabled', isSaved)
+        .click(function() {
+            if(isSaved) return;
+            saveViewControlPanelPreference(id);
+            updatePanelGroupingControls(id);
+        });
+
+}
+function getPanelColumnTitle(columns, fieldId) {
+
+    let column = columns.find(function(c) { return c.fieldId === fieldId; });
+
+    return isBlank(column) ? fieldId : column.title;
+
+}
+function genViewControlsPanelSection(elemParent, title) {
+
+    let elemSection = $('<div></div>').appendTo(elemParent).addClass('view-controls-panel-section');
+
+    $('<div></div>').appendTo(elemSection).addClass('view-controls-panel-section-title').append($('<span></span>').html(title));
+
+    return elemSection;
+
+}
+function genViewControlsPanelAddSelect(elemParent, placeholder, columns, excludedIds, callback) {
+
+    let elemSelect = $('<select></select>').appendTo(elemParent).addClass('view-controls-panel-add').addClass('button');
+
+    $('<option></option>').appendTo(elemSelect).attr('value', '').html(placeholder);
+
+    for(let column of columns) {
+        if(excludedIds.includes(column.fieldId)) continue;
+        $('<option></option>').appendTo(elemSelect).attr('value', column.fieldId).html(column.title);
+    }
+
+    elemSelect.change(function() {
+        let value = $(this).val();
+        if(value === '') return;
+        $(this).val('');
+        callback(value, $(this));
+    });
+
+    return elemSelect;
+
+}
+function genViewControlsPanelLevelList(elemParent, entries, emptyText, handlers) {
+
+    let elemList  = $('<div></div>').appendTo(elemParent).addClass('view-controls-panel-levels');
+    let dragIndex = null;
+
+    if(entries.length === 0) $('<div></div>').appendTo(elemList).addClass('view-controls-panel-empty').html(emptyText);
+
+    entries.forEach(function(entry, index) {
+
+        let elemLevel = $('<div></div>').appendTo(elemList)
+            .addClass('view-controls-panel-level')
+            .attr('draggable', 'true')
+            .on('dragstart', function(e) {
+                dragIndex = index;
+                e.originalEvent.dataTransfer.effectAllowed = 'move';
+                $(this).addClass('dragging');
+            })
+            .on('dragend', function() {
+                $(this).removeClass('dragging');
+                elemList.children().removeClass('drag-over');
+            })
+            .on('dragover', function(e) {
+                e.preventDefault();
+                $(this).addClass('drag-over');
+            })
+            .on('dragleave', function() {
+                $(this).removeClass('drag-over');
+            })
+            .on('drop', function(e) {
+                e.preventDefault();
+                if(dragIndex !== null) handlers.move(dragIndex, index);
+                dragIndex = null;
+            });
+
+        $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-handle').html('drag_indicator');
+        $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-number').html((index + 1) + '.');
+        $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-title').html(entry.title);
+
+        if(typeof handlers.direction === 'function') {
+            $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-direction')
+                .html((entry.direction === 'desc') ? 'Desc' : 'Asc')
+                .attr('title', 'Click to change the sort direction')
+                .click(function() { handlers.direction(index); });
+        }
+
+        $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-action').html('arrow_upward').attr('title', 'Move up')
+            .toggleClass('disabled', index === 0)
+            .click(function() { handlers.move(index, index - 1); });
+
+        $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-action').html('arrow_downward').attr('title', 'Move down')
+            .toggleClass('disabled', index === entries.length - 1)
+            .click(function() { handlers.move(index, index + 1); });
+
+        $('<span></span>').appendTo(elemLevel).addClass('view-controls-panel-level-action').html('close').attr('title', 'Remove')
+            .click(function() { handlers.remove(index); });
+
+    });
+
+}
+function updatePanelGroupingControls(id) {
+
+    let hasGroups = (settings[id].groupLevels.length > 0);
+
+    $('#' + id + '-action-expand-all'  ).toggleClass('hidden'  , !hasGroups);
+    $('#' + id + '-action-collapse-all').toggleClass('hidden'  , !hasGroups);
+
+    $('#' + id + '-grouping-clear'     ).toggleClass('hidden'  , !hasGroups);
+    $('#' + id + '-grouping-expand'    ).toggleClass('hidden'  , !hasGroups);
+    $('#' + id + '-grouping-collapse'  ).toggleClass('hidden'  , !hasGroups);
+
+    // Highlight the button when the view is refined, e.g. when loaded with saved preferences
+    $('#' + id + '-action-grouping').toggleClass('selected', hasPanelViewActive(id));
+
+    renderViewControlsPanel(id);
+    refreshPanelCharts(id);
+
+}
+function enablePanelControls(id) {
+
+    if(!settings[id].grouping && !settings[id].sorting && !settings[id].filtering && !settings[id].charts) return false;
+
+    if(isPanelTiles(id)) return enablePanelTilesControls(id);
+
+    let elemTable = $('#' + id + '-table');
+
+    if(elemTable.length === 0) return false;
+    if(elemTable.hasClass('rotated')) return false;
+
+    // Trees (genTree, insertBOM) support charts only: rows must keep their order and hierarchy
+    let isTree = isPanelTree(id);
+
+    getPanelTableHeaders(id).each(function() {
+
+        let elemHeader = $(this);
+        let type       = elemHeader.attr('data-type');
+
+        elemHeader.children('.panel-view-control-actions').remove();
+        elemHeader.removeClass('groupable').removeClass('sortable').removeClass('filterable').removeClass('chartable');
+
+        if(isBlank(elemHeader.attr('data-id'))) return;
+        if(elemHeader.hasClass('hidden')) return;
+        if(GROUPING_EXCLUDED_TYPES.includes(type)) return;
+
+        let elemActions = $('<div></div>').appendTo(elemHeader).addClass('panel-view-control-actions');
+
+        if(settings[id].grouping && !isTree) {
+
+            elemHeader.addClass('groupable');
+
+            $('<div></div>').appendTo(elemActions)
+                .addClass('panel-view-control-action-group')
+                .addClass('icon-grouping-add')
+                .addClass('icon')
+                .addClass('button')
+                .attr('title', 'Group by this column')
+                .click(function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    addPanelGroupLevel(id, elemHeader.attr('data-id'));
+                });
+
+        }
+
+        if(settings[id].filtering && !isTree) {
+
+            elemHeader.addClass('filterable');
+
+            $('<div></div>').appendTo(elemActions)
+                .addClass('panel-view-control-action-filter')
+                .addClass('icon-filter-alt')
+                .addClass('icon')
+                .addClass('button')
+                .click(function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openPanelFilterPopover(id, elemHeader.attr('data-id'), $(this));
+                });
+
+        } 
+
+        if(settings[id].sorting && !isTree) {
+
+            elemHeader.addClass('sortable');
+
+            $('<div></div>').appendTo(elemActions)
+                .addClass('panel-view-control-action-sort')
+                .addClass('icon')
+                .addClass('button')
+                .click(function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    togglePanelSort(id, elemHeader.attr('data-id'), e.shiftKey);
+                });
+
+        }
+
+        if(settings[id].charts) {
+
+            elemHeader.addClass('chartable');
+
+            $('<div></div>').appendTo(elemActions)
+                .addClass('panel-view-control-action-chart')
+                .addClass('icon-bar-chart')
+                .addClass('icon')
+                .addClass('button')
+                .click(function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    togglePanelChart(id, elemHeader.attr('data-id'));
+                });
+
+        }
+
+    });
+
+    // Keep group totals in sync with edits of numeric cells
+    let timer = null;
+
+    elemTable.children('tbody').off('input.grouping change.grouping').on('input.grouping change.grouping', function() {
+        clearTimeout(timer);
+        timer = setTimeout(function() { updatePanelGroupRollups(id); refreshPanelCharts(id); }, 150);
+    });
+
+    $('#' + id + '-action-grouping').removeClass('hidden');
+
+    applyPanelGrouping(id);
+
+    return true;
+
+}
+function addPanelGroupLevel(id, fieldId) {
+
+    if(settings[id].groupLevels.includes(fieldId)) return;
+
+    settings[id].groupLevels.push(fieldId);
+
+    applyPanelGrouping(id);
+
+}
+function isPanelTree(id) {
+
+    return $('#' + id + '-table').hasClass('tree-table');
+
+}
+function applyPanelTreeFilter(id) {
+
+    // Filters of trees (set by clicking chart elements) hide rows but never move them. Rows of collapsed nodes are shown while filtering
+    let elemTable = $('#' + id + '-table');
+
+    if(elemTable.length === 0) return;
+
+    let columns = getPanelGroupingColumns(id);
+    let filters = [];
+
+    for(let fieldId of Object.keys(settings[id].filterLevels || {})) {
+        let column = columns.find(function(c) { return c.fieldId === fieldId && c.groupable; });
+        if(isBlank(column)) delete settings[id].filterLevels[fieldId];
+        else filters.push({ column : column, values : new Set(settings[id].filterLevels[fieldId]) });
+    }
+
+    let elemRows = elemTable.children('tbody').children('tr.content-item');
+
+    elemRows.removeClass('column-filtered');
+
+    if(filters.length > 0) {
+
+        elemRows.each(function() {
+            let elemRow = $(this);
+            let match   = filters.every(function(filter) {
+                return filter.values.has(getPanelGroupCellValue(elemRow.children().eq(filter.column.index)));
+            });
+            elemRow.toggleClass('column-filtered', !match);
+        });
+
+        expandAllNodes(id);
+
+    }
+
+    updatePanelCalculations(id);
+    updatePanelGroupingControls(id);
+
+}
+function applyPanelGrouping(id) {
+
+    if(isPanelTiles(id)) return applyPanelTilesGrouping(id);
+    if(isPanelTree (id)) return applyPanelTreeFilter(id);
+
+    let elemTable = $('#' + id + '-table');
+
+    if(elemTable.length === 0) return;
+
+    let elemTBody = elemTable.children('tbody');
+    let columns   = getPanelGroupingColumns(id);
+    let levels    = [];
+    let expand    = [];
+
+    for(let fieldId of settings[id].groupLevels) {
+        let column = columns.find(function(c) { return c.fieldId === fieldId && c.groupable; });
+        if(!isBlank(column)) levels.push(column);
+    }
+
+    settings[id].groupLevels = levels.map(function(level) { return level.fieldId; });
+
+    // Reset previous grouping and restore the original row order
+    elemTBody.children('tr.table-group-dynamic').remove();
+
+    let entries = [];
+
+    elemTBody.children('tr.content-item').each(function() {
+
+        let elemRow = $(this);
+        let seq     = elemRow.attr('data-group-seq');
+
+        if(isBlank(seq)) {
+            seq = settings[id].groupSeq++;
+            elemRow.attr('data-group-seq', seq);
+            if(elemRow.hasClass('new')) expand.push(elemRow);
+        }
+
+        entries.push({ elem : elemRow, extra : elemRow.next('.expanded-contents-row'), seq : Number(seq), deleted : elemRow.hasClass('hidden') });
+
+    });
+
+    entries.sort(function(a, b) { return a.seq - b.seq; });
+
+    let deleted = entries.filter(function(entry) { return  entry.deleted; });
+    let active  = entries.filter(function(entry) { return !entry.deleted; });
+
+    for(let entry of active) {
+        entry.values = levels.map(function(level) {
+            return getPanelGroupCellValue(entry.elem.children().eq(level.index));
+        });
+        entry.elem.removeAttr('data-group-path').removeClass('group-collapsed').removeClass('column-filtered');
+        entry.extra.removeClass('column-filtered');
+    }
+
+    // Apply column filters: rows not matching are hidden and excluded from groups and totals.
+    // Rows added by the user stay visible until they are saved.
+    let filtered      = [];
+    let filterColumns = [];
+
+    for(let fieldId of Object.keys(settings[id].filterLevels || {})) {
+        let column = columns.find(function(c) { return c.fieldId === fieldId && c.groupable; });
+        if(isBlank(column)) delete settings[id].filterLevels[fieldId];
+        else filterColumns.push({ column : column, values : new Set(settings[id].filterLevels[fieldId]) });
+    }
+
+    if(filterColumns.length > 0) {
+
+        let kept = [];
+
+        for(let entry of active) {
+
+            let match = entry.elem.hasClass('new') || filterColumns.every(function(filter) {
+                return filter.values.has(getPanelGroupCellValue(entry.elem.children().eq(filter.column.index)));
+            });
+
+            if(match) {
+                kept.push(entry);
+            } else {
+                entry.elem.addClass('column-filtered');
+                entry.extra.addClass('column-filtered');
+                filtered.push(entry);
+            }
+
+        }
+
+        active = kept;
+
+    }
+
+    // Build the groups recursively, sorted alphabetically (empty values last)
+    const collator = new Intl.Collator(undefined, { numeric : true, sensitivity : 'base' });
+
+    // Sort rows (also determines the row order within groups), empty values last
+    let sortColumns = [];
+
+    for(let sortLevel of (settings[id].sortLevels || [])) {
+        let column = columns.find(function(c) { return c.fieldId === sortLevel.fieldId && c.groupable; });
+        if(!isBlank(column)) sortColumns.push({ column : column, direction : sortLevel.direction });
+    }
+
+    settings[id].sortLevels = sortColumns.map(function(sort) { return { fieldId : sort.column.fieldId, direction : sort.direction }; });
+
+    sortPanelViewEntries(active, sortColumns, function(entry, column) {
+        return getPanelSortValue(entry.elem.children().eq(column.index), column);
+    });
+
+    let visibleColumns = [];
+
+    getPanelTableHeaders(id).each(function(index) {
+        let isGrouped = levels.some(function(level) { return level.index === index; });
+        if(!$(this).hasClass('hidden') && !isGrouped) visibleColumns.push(index);
+    });
+
+    function appendEntry(entry) {
+        elemTBody.append(entry.elem);
+        if(entry.extra.length > 0) elemTBody.append(entry.extra);
+    }
+
+    function addGroups(list, depth, parentPath) {
+
+        if(depth === levels.length) {
+            for(let entry of list) {
+                appendEntry(entry);
+                entry.elem.attr('data-group-path', parentPath.join(GROUPING_SEPARATOR));
+            }
+            return;
+        }
+
+        let groups = new Map();
+
+        for(let entry of list) {
+            let key = entry.values[depth];
+            if(!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(entry);
+        }
+
+        let keys = Array.from(groups.keys()).sort(function(a, b) {
+            if(a === '' && b !== '') return  1;
+            if(b === '' && a !== '') return -1;
+            return collator.compare(a, b);
+        });
+
+        for(let key of keys) {
+            let path = parentPath.concat([key]);
+            elemTBody.append(genPanelGroupRow(id, depth, levels[depth], key, path, columns, visibleColumns));
+            addGroups(groups.get(key), depth + 1, path);
+        }
+
+    }
+
+    addGroups(active, 0, []);
+
+    for(let entry of deleted ) appendEntry(entry);
+    for(let entry of filtered) appendEntry(entry);
+
+    // Do not show grouped columns in the table
+    let groupedIndexes = levels.map(function(level) { return level.index; });
+
+    elemTable.find('tr').not('.table-group-dynamic').not('.expanded-contents-row').each(function() {
+        $(this).children().each(function(index) {
+            $(this).toggleClass('column-grouped', groupedIndexes.includes(index));
+        });
+    });
+
+    // Make sure newly added rows are not hidden by a collapsed group
+    for(let elemRow of expand) {
+        let path = (elemRow.attr('data-group-path') || '').split(GROUPING_SEPARATOR);
+        for(let i = 1; i <= path.length; i++) delete settings[id].groupCollapsed[path.slice(0, i).join(GROUPING_SEPARATOR)];
+    }
+
+    updatePanelSortIndicators(id);
+    updatePanelFilterIndicators(id);
+    updatePanelGroupRollups(id);
+    updatePanelGroupVisibility(id);
+    updatePanelCalculations(id);
+    updatePanelGroupingControls(id);
+
+}
+function updatePanelFilterIndicators(id) {
+
+    $('#' + id + '-table').find('thead th.filterable').each(function() {
+
+        let elemHeader = $(this);
+        let values     = (settings[id].filterLevels || {})[elemHeader.attr('data-id')];
+        let elemIcon   = elemHeader.find('.panel-view-control-action-filter');
+
+        elemIcon.toggleClass('active', !isBlank(values));
+
+        if(isBlank(values)) elemIcon.attr('title', 'Filter this column');
+        else elemIcon.attr('title', 'Filtered: showing ' + values.length + ' selected value' + ((values.length === 1) ? '' : 's'));
+
+    });
+
+}
+function setPanelColumnFilter(id, fieldId, values) {
+
+    if(isBlank(values)) delete settings[id].filterLevels[fieldId];
+    else settings[id].filterLevels[fieldId] = values;
+
+    applyPanelGrouping(id);
+
+}
+function clearPanelFilters(id) {
+
+    settings[id].filterLevels = {};
+
+    applyPanelGrouping(id);
+
+}
+function openPanelFilterPopover(id, fieldId, elemAnchor) {
+
+    let isOpenForHeader = $('.panel-filter-popover').attr('data-header') === id + ':' + fieldId;
+
+    closePanelFilterPopover();
+
+    if(isOpenForHeader) return;
+
+    let column   = getPanelGroupingColumns(id).find(function(c) { return c.fieldId === fieldId; });
+    let counts   = new Map();
+    let existing = settings[id].filterLevels[fieldId];
+
+    if(isPanelTiles(id)) {
+
+        $('#' + id + '-content').find('.tile.content-item').each(function() {
+            let value = getTileViewValue($(this), column.fieldId);
+            counts.set(value, (counts.get(value) || 0) + 1);
+        });
+
+    } else {
+
+        $('#' + id + '-table').children('tbody').children('tr.content-item:not(.hidden)').each(function() {
+            let value = getPanelGroupCellValue($(this).children().eq(column.index));
+            counts.set(value, (counts.get(value) || 0) + 1);
+        });
+
+    }
+
+    // All values of the column are listed (also those hidden by other filters) so users can always widen this filter
+    const collator = new Intl.Collator(undefined, { numeric : true, sensitivity : 'base' });
+
+    let values = Array.from(counts.keys()).sort(function(a, b) {
+        if(a === '' && b !== '') return  1;
+        if(b === '' && a !== '') return -1;
+        return collator.compare(a, b);
+    });
+
+    let selected = new Set(isBlank(existing) ? values : existing);
+
+    let rect = elemAnchor.get(0).getBoundingClientRect();
+
+    let elemPopover = $('<div></div>').appendTo('body')
+        .addClass('panel-filter-popover')
+        .addClass('box-shadow')
+        .attr('data-header', id + ':' + fieldId)
+        .css('top',  Math.min(rect.bottom - 10, window.innerHeight - 290))
+        .css('left', Math.max(8, Math.min(rect.left, window.innerWidth - 320)))
+        .on('mousedown', function(e) { e.stopPropagation(); });
+
+    $('<div></div>').appendTo(elemPopover).addClass('panel-filter-title').html('Filter Column <span>' + column.title + '</span>');
+
+    let elemSearch = $('<input></input>').appendTo(elemPopover).attr('placeholder', 'Search values').addClass('panel-filter-search');
+    let elemLinks  = $('<div></div>').appendTo(elemPopover).addClass('panel-filter-links');
+    let elemList   = $('<div></div>').appendTo(elemPopover).addClass('panel-filter-list');
+    let elemFooter = $('<div></div>').appendTo(elemPopover).addClass('panel-filter-footer');
+    let elemApply  = $('<div></div>').appendTo(elemFooter).addClass('button').addClass('default').html('Apply');
+
+    function updateApply() {
+        elemApply.toggleClass('disabled', selected.size === 0);
+    }
+    function setVisible(isSelected) {
+        elemList.children(':not(.hidden)').each(function() {
+            let value = $(this).attr('data-value');
+            if(isSelected) selected.add(value); else selected.delete(value);
+            $(this).find('input').prop('checked', isSelected);
+        });
+        updateApply();
+    }
+
+    $('<span></span>').appendTo(elemLinks).html('Select All').click(function() { setVisible(true);  });
+    $('<span></span>').appendTo(elemLinks).html('Clear'     ).click(function() { setVisible(false); });
+
+    for(let value of values) {
+
+        let elemItem = $('<label></label>').appendTo(elemList).addClass('panel-filter-item').attr('data-value', value);
+
+        $('<input type="checkbox"></input>').appendTo(elemItem)
+            .prop('checked', selected.has(value))
+            .change(function() {
+                if($(this).prop('checked')) selected.add(value); else selected.delete(value);
+                updateApply();
+            });
+
+        $('<span></span>').appendTo(elemItem).addClass('panel-filter-value').text(value === '' ? '(empty)' : value);
+        $('<span></span>').appendTo(elemItem).addClass('panel-filter-count').text(counts.get(value));
+
+    }
+
+    elemSearch.on('keyup input', function() {
+        let search = $(this).val().toLowerCase();
+        elemList.children().each(function() {
+            let label = ($(this).attr('data-value') || '(empty)').toLowerCase();
+            $(this).toggleClass('hidden', label.indexOf(search) < 0);
+        });
+    });
+
+    elemApply.click(function() {
+        if(selected.size === 0) return;
+        setPanelColumnFilter(id, fieldId, (selected.size === values.length) ? null : Array.from(selected));
+        closePanelFilterPopover();
+    });
+
+    $('<div></div>').appendTo(elemFooter).addClass('button').html('Clear filter')
+        .toggleClass('disabled', isBlank(existing))
+        .click(function() {
+            setPanelColumnFilter(id, fieldId, null);
+            closePanelFilterPopover();
+        });
+
+    updateApply();
+    elemSearch.focus();
+
+    $(document).on('mousedown.panelfilter', function() { closePanelFilterPopover(); });
+    $(document).on('keyup.panelfilter', function(e) { if(e.key === 'Escape') closePanelFilterPopover(); });
+
+}
+function sortPanelViewEntries(entries, sortColumns, getKey) {
+
+    // Multi-level sort, empty values last, original order (seq) as final tie breaker
+    if(sortColumns.length === 0) return;
+
+    const collator = new Intl.Collator(undefined, { numeric : true, sensitivity : 'base' });
+
+    for(let entry of entries) {
+        entry.sortKeys = sortColumns.map(function(sort) { return getKey(entry, sort.column); });
+    }
+
+    entries.sort(function(a, b) {
+        for(let i = 0; i < sortColumns.length; i++) {
+            let keyA   = a.sortKeys[i];
+            let keyB   = b.sortKeys[i];
+            let emptyA = (keyA === null || keyA === '');
+            let emptyB = (keyB === null || keyB === '');
+            if(emptyA && emptyB) continue;
+            if(emptyA) return  1;
+            if(emptyB) return -1;
+            let result = (typeof keyA === 'number') ? keyA - keyB : collator.compare(keyA, keyB);
+            if(result !== 0) return (sortColumns[i].direction === 'desc') ? -result : result;
+        }
+        return a.seq - b.seq;
+    });
+
+}
+function getPanelSortValue(elemCell, column) {
+
+    if(column.numeric) return getPanelGroupCellNumber(elemCell);
+
+    if(column.type === 'date') {
+        let value = elemCell.attr('data-value');
+        if(!isBlank(value)) return String(value);
+    }
+
+    return getPanelGroupCellValue(elemCell);
+
+}
+function togglePanelSort(id, fieldId, exclusive) {
+
+    let levels  = settings[id].sortLevels;
+    let index   = levels.findIndex(function(level) { return level.fieldId === fieldId; });
+    let current = (index >= 0) ? levels[index].direction : null;
+    let next    = (current === null) ? 'asc' : ((current === 'asc') ? 'desc' : null);
+
+    if(exclusive) { // shift+click: sort by this column only
+        levels = (next === null) ? [] : [{ fieldId : fieldId, direction : next }];
+    } else if(index >= 0) {
+        if(next === null) levels.splice(index, 1); else levels[index].direction = next;
+    } else {
+        levels.push({ fieldId : fieldId, direction : next });
+    }
+
+    settings[id].sortLevels = levels;
+
+    applyPanelGrouping(id);
+
+}
+function updatePanelSortIndicators(id) {
+
+    $('#' + id + '-table').find('thead th.sortable').each(function() {
+
+        let elemHeader = $(this);
+        let level      = settings[id].sortLevels.find(function(l) { return l.fieldId === elemHeader.attr('data-id'); });
+        let elemIcon   = elemHeader.find('.panel-view-control-action-sort');
+
+        let levels     = settings[id].sortLevels;
+        let position   = isBlank(level) ? 0 : levels.indexOf(level) + 1;
+        let nextLevel  = (levels.length === 0) ? 'sort by this column' : 'add this column as sort level ' + (levels.length + 1);
+
+        elemIcon.toggleClass('active', !isBlank(level));
+
+        // Priority number is only shown when sorting on more than one column
+        if(levels.length > 1 && position > 0) elemIcon.attr('data-level', position); else elemIcon.removeAttr('data-level');
+
+        if(isBlank(level)) {
+            elemIcon.html('swap_vert').attr('title', 'Click to ' + nextLevel + ', shift+click to sort by this column only');
+        } else if(level.direction === 'asc') {
+            elemIcon.html('arrow_upward').attr('title', 'Sort level ' + position + ': ascending. Click for descending, shift+click to sort by this column only');
+        } else {
+            elemIcon.html('arrow_downward').attr('title', 'Sort level ' + position + ': descending. Click to remove, shift+click to sort by this column only');
+        }
+
+    });
+
+}
+function getPanelTableHeaders(id) {
+
+    // Only the first header row defines the columns (further rows hold totals or ranges)
+    return $('#' + id + '-table').children('thead').children('tr').first().children('th');
+
+}
+function getPanelGroupingColumns(id) {
+
+    if(isPanelTiles(id)) return settings[id].tileColumns || [];
+
+    let columns = [];
+
+    getPanelTableHeaders(id).each(function(index) {
+
+        let elemHeader = $(this);
+        let fieldId    = elemHeader.attr('data-id');
+        let type       = elemHeader.attr('data-type') || 'string';
+
+        if(isBlank(fieldId)) return;
+
+        columns.push({
+            index     : index,
+            fieldId   : fieldId,
+            title     : elemHeader.attr('data-title') || elemHeader.clone().children().remove().end().text(),
+            type      : type,
+            numeric   : GROUPING_NUMERIC_TYPES.includes(type),
+            groupable : !elemHeader.hasClass('hidden') && !GROUPING_EXCLUDED_TYPES.includes(type)
+        });
+
+    });
+
+    return columns;
+
+}
+function getPanelGroupCellValue(elemCell) {
+
+    // First column of trees holds the toggle, number and descriptor
+    if(elemCell.hasClass('tree-first-col')) {
+        let elemDescriptor = elemCell.children('.bom-descriptor, .tree-descriptor').first();
+        if(elemDescriptor.length > 0) return elemDescriptor.text().trim();
+    }
+
+    let elemSelect = elemCell.find('select').first();
+
+    if(elemSelect.length > 0) return elemSelect.find('option:selected').text().trim();
+
+    let elemInput = elemCell.find('input:not([type=checkbox]), textarea').first();
+
+    if(elemInput.length > 0) return String(elemInput.val() || '').trim();
+
+    let display = elemCell.attr('data-display');
+    if(!isBlank(display)) return String(display).trim();
+
+    return elemCell.text().trim();
+
+}
+function getPanelGroupCellNumber(elemCell) {
+
+    let value = elemCell.find('input').first().val();
+
+    if(isBlank(value)) value = elemCell.attr('data-value');
+    if(isBlank(value)) value = elemCell.text();
+
+    value = String(value).replace(/\s/g, '');
+
+    if(value === '') return null;
+
+    value = Number(value);
+
+    return isNaN(value) ? null : value;
+
+}
+function genPanelGroupRow(id, depth, column, key, path, columns, visibleColumns) {
+
+    let pathKey = path.join(GROUPING_SEPARATOR);
+
+    let elemRow = $('<tr></tr>')
+        .addClass('table-group-dynamic')
+        .attr('data-level', depth)
+        .attr('data-path', pathKey);
+
+    // Title spans all columns up to the first numeric column so that totals line up with their columns
+    let firstNumeric = visibleColumns.findIndex(function(index) {
+        return columns.some(function(c) { return c.index === index && c.numeric; });
+    });
+
+    let span = (firstNumeric === -1) ? visibleColumns.length : Math.max(1, firstNumeric);
+
+    let elemTitle = $('<td></td>').appendTo(elemRow)
+        .addClass('table-group-title')
+        .attr('colspan', span)
+        .css('--group-level', depth)
+        .click(function(e) {
+            togglePanelGroup(id, pathKey, e.shiftKey);
+        });
+        
+
+    $('<span></span>').appendTo(elemTitle).addClass('group-title-column').html(column.title);
+    $('<span></span>').appendTo(elemTitle).addClass('group-title-separator').html('▪︎');
+    $('<span></span>').appendTo(elemTitle).addClass('group-title-name').html(isBlank(key) ? '(empty)' : key);
+    $('<span></span>').appendTo(elemTitle).addClass('group-title-count');
+
+    $('<span></span>').appendTo(elemTitle)
+        .addClass('group-title-remove')
+        // .addClass('button')
+        .addClass('icon')
+        .addClass('icon-close')
+        .attr('title', 'Remove this grouping level')
+        .click(function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            removePanelGroupLevel(id, depth);
+        });
+
+    elemTitle.attr('title', 'Click to collapse or expand, shift+click to include all subgroups');
+
+    // First column is numeric: total cannot get its own cell, so it is shown within the title
+    if(firstNumeric === 0) {
+        $('<span></span>').appendTo(elemTitle).addClass('group-total').addClass('inline').attr('data-col-index', visibleColumns[0]);
+    }
+
+    for(let i = span; i < visibleColumns.length; i++) {
+        $('<td></td>').appendTo(elemRow)
+            .addClass('table-group-total')
+            .append($('<span></span>').addClass('group-total').attr('data-col-index', visibleColumns[i]));
+    }
+
+    return elemRow;
+
+}
+function updatePanelGroupRollups(id) {
+
+    let elemTBody   = $('#' + id + '-tbody');
+    let numericCols = getPanelGroupingColumns(id).filter(function(c) { return c.numeric; });
+    let totals      = {};
+
+    elemTBody.children('tr.content-item[data-group-path]:not(.hidden)').each(function() {
+
+        let elemRow = $(this);
+        let path    = elemRow.attr('data-group-path').split(GROUPING_SEPARATOR);
+        let values  = {};
+
+        for(let column of numericCols) {
+            values[column.index] = getPanelGroupCellNumber(elemRow.children().eq(column.index));
+        }
+
+        for(let i = 1; i <= path.length; i++) {
+
+            let key = path.slice(0, i).join(GROUPING_SEPARATOR);
+
+            if(!totals.hasOwnProperty(key)) totals[key] = { count : 0, sums : {} };
+
+            totals[key].count++;
+
+            for(let column of numericCols) {
+                if(values[column.index] === null) continue;
+                totals[key].sums[column.index] = (totals[key].sums[column.index] || 0) + values[column.index];
+            }
+
+        }
+
+    });
+
+    elemTBody.children('tr.table-group-dynamic').each(function() {
+
+        let elemGroup = $(this);
+        let total     = totals[elemGroup.attr('data-path')] || { count : 0, sums : {} };
+
+        elemGroup.find('.group-title-count').html('(' + total.count + ')');
+
+        elemGroup.find('.group-total').each(function() {
+            let sum = total.sums[$(this).attr('data-col-index')];
+            $(this).html(isBlank(sum) ? '' : (Math.round(sum * 1e6) / 1e6).toLocaleString());
+        });
+
+    });
+
+}
+function updatePanelGroupVisibility(id) {
+
+    if(isPanelTiles(id)) return updatePanelTilesGroupVisibility(id);
+
+    let elemTBody      = $('#' + id + '-tbody');
+    let collapsed      = settings[id].groupCollapsed;
+    let collapsedLevel = Infinity; // level of the collapsed group currently being skipped
+
+    elemTBody.children('tr').each(function() {
+
+        let elemRow = $(this);
+
+        if(elemRow.hasClass('table-group-dynamic')) {
+
+            let level   = Number(elemRow.attr('data-level'));
+            let isCollapsed = !!collapsed[elemRow.attr('data-path')];
+
+            if(level > collapsedLevel) {
+                elemRow.addClass('group-collapsed');
+            } else {
+                collapsedLevel = Infinity;
+                elemRow.removeClass('group-collapsed');
+                if(isCollapsed) collapsedLevel = level;
+            }
+
+            elemRow.children('.table-group-title').toggleClass('collapsed', isCollapsed);
+
+        } else if(elemRow.attr('data-group-path') !== undefined) {
+
+            elemRow.toggleClass('group-collapsed', collapsedLevel !== Infinity);
+
+        } else if(elemRow.hasClass('expanded-contents-row')) {
+
+            elemRow.toggleClass('group-collapsed', elemRow.prev().hasClass('group-collapsed'));
+
+        }
+
+    });
+
+}
+function togglePanelGroup(id, pathKey, includeSubgroups) {
+
+    let collapsed = settings[id].groupCollapsed;
+    let collapse  = !collapsed[pathKey];
+
+    let paths = [pathKey];
+
+    if(includeSubgroups) {
+        for(let path of getPanelGroupPaths(id)) {
+            if(path.startsWith(pathKey + GROUPING_SEPARATOR)) paths.push(path);
+        }
+    }
+
+    for(let path of paths) {
+        if(collapse) collapsed[path] = true; else delete collapsed[path];
+    }
+
+    updatePanelGroupVisibility(id);
+
+}
+function getPanelGroupPaths(id) {
+
+    let paths = [];
+
+    if(isPanelTiles(id)) {
+        $('#' + id + '-content').find('.tiles-group-dynamic').each(function() { paths.push($(this).attr('data-path')); });
+    } else {
+        $('#' + id + '-table').children('tbody').children('tr.table-group-dynamic').each(function() { paths.push($(this).attr('data-path')); });
+    }
+
+    return paths;
+
+}
+function expandAllPanelGroups(id) {
+
+    settings[id].groupCollapsed = {};
+    updatePanelGroupVisibility(id);
+
+}
+function collapseAllPanelGroups(id) {
+
+    settings[id].groupCollapsed = {};
+
+    for(let path of getPanelGroupPaths(id)) settings[id].groupCollapsed[path] = true;
+
+    updatePanelGroupVisibility(id);
+
+}
+function removePanelGroupLevel(id, index) {
+
+    settings[id].groupLevels.splice(index, 1);
+    settings[id].groupCollapsed = {};
+
+    applyPanelGrouping(id);
+
+}
+function movePanelGroupLevel(id, from, to) {
+
+    let levels = settings[id].groupLevels;
+
+    if(to < 0 || to >= levels.length || from === to) return;
+
+    levels.splice(to, 0, levels.splice(from, 1)[0]);
+    settings[id].groupCollapsed = {};
+
+    applyPanelGrouping(id);
+
+}
+function clearPanelGroupLevels(id) {
+
+    settings[id].groupLevels    = [];
+    settings[id].groupCollapsed = {};
+
+    applyPanelGrouping(id);
+
+}
+
+// Dynamic grouping, sorting and filtering of tiles (genTiles) : no table headers, so only the View Options panel is used
+function isPanelTiles(id) {
+
+    return Array.isArray(settings[id].tileFields) && ($('#' + id + '-table').length === 0);
+
+}
+function getTileViewValue(elemTile, fieldId) {
+
+    let values = elemTile.data('view-values') || {};
+
+    return isBlank(values[fieldId]) ? '' : values[fieldId];
+
+}
+function enablePanelTilesControls(id) {
+
+    let elemTiles = $('#' + id + '-content').find('.tile.content-item');
+
+    if(elemTiles.length === 0) return false;
+
+    let columns = [];
+
+    // Only fields with content are offered. Fields containing numbers only are sorted numerically
+    for(let field of settings[id].tileFields) {
+
+        let hasValue  = false;
+        let hasSort   = false;
+        let isNumeric = true;
+
+        elemTiles.each(function() {
+
+            if(($(this).data('view-sort') || {})[field.fieldId] !== undefined) hasSort = true;
+
+            let value = getTileViewValue($(this), field.fieldId);
+
+            if(value === '') return;
+
+            hasValue = true;
+
+            if(!/^-?\d+(\.\d+)?$/.test(value)) isNumeric = false;
+
+        });
+
+        if(!hasValue) continue;
+
+        columns.push({
+            index     : columns.length,
+            fieldId   : field.fieldId,
+            title     : field.title,
+            type      : isNumeric ? 'float' : 'string',
+            numeric   : isNumeric,
+            hasSort   : hasSort,
+            groupable : true
+        });
+
+    }
+
+    settings[id].tileColumns = columns;
+
+    $('#' + id + '-action-grouping').removeClass('hidden');
+
+    applyPanelGrouping(id);
+
+    return true;
+
+}
+function applyPanelTilesGrouping(id) {
+
+    let elemContent = $('#' + id + '-content');
+    let columns     = getPanelGroupingColumns(id);
+    let levels      = [];
+    let entries     = [];
+
+    for(let fieldId of settings[id].groupLevels) {
+        let column = columns.find(function(c) { return c.fieldId === fieldId; });
+        if(!isBlank(column)) levels.push(column);
+    }
+
+    settings[id].groupLevels = levels.map(function(level) { return level.fieldId; });
+
+    // Take all tiles out of the previous groups, restoring the original order
+    elemContent.find('.tile.content-item').each(function() {
+
+        let elemTile = $(this);
+        let seq      = elemTile.attr('data-group-seq');
+
+        if(isBlank(seq)) {
+            seq = settings[id].groupSeq++;
+            elemTile.attr('data-group-seq', seq);
+        }
+
+        entries.push({ elem : elemTile, seq : Number(seq) });
+
+    });
+
+    for(let entry of entries) {
+        entry.elem.detach().removeClass('column-filtered').removeAttr('data-group-path');
+        entry.values = {};
+        for(let column of columns) entry.values[column.fieldId] = getTileViewValue(entry.elem, column.fieldId);
+    }
+
+    elemContent.children('.tiles-group-dynamic').remove();
+    elemContent.children('.attachments-separator').remove();
+
+    entries.sort(function(a, b) { return a.seq - b.seq; });
+
+    // Filters : tiles not matching are kept (hidden) outside of the groups
+    let active        = entries;
+    let filtered      = [];
+    let filterColumns = [];
+
+    for(let fieldId of Object.keys(settings[id].filterLevels || {})) {
+        let column = columns.find(function(c) { return c.fieldId === fieldId; });
+        if(isBlank(column)) delete settings[id].filterLevels[fieldId];
+        else filterColumns.push({ column : column, values : new Set(settings[id].filterLevels[fieldId]) });
+    }
+
+    if(filterColumns.length > 0) {
+
+        active = [];
+
+        for(let entry of entries) {
+
+            let match = filterColumns.every(function(filter) { return filter.values.has(entry.values[filter.column.fieldId]); });
+
+            if(match) {
+                active.push(entry);
+            } else {
+                entry.elem.addClass('column-filtered');
+                filtered.push(entry);
+            }
+
+        }
+
+    }
+
+    // Sorting
+    let sortColumns = [];
+
+    for(let sortLevel of (settings[id].sortLevels || [])) {
+        let column = columns.find(function(c) { return c.fieldId === sortLevel.fieldId; });
+        if(!isBlank(column)) sortColumns.push({ column : column, direction : sortLevel.direction });
+    }
+
+    settings[id].sortLevels = sortColumns.map(function(sort) { return { fieldId : sort.column.fieldId, direction : sort.direction }; });
+
+    sortPanelViewEntries(active, sortColumns, function(entry, column) {
+        let value = entry.values[column.fieldId];
+        if(column.hasSort) {
+            let sort = (entry.elem.data('view-sort') || {})[column.fieldId];
+            return (sort === undefined) ? null : sort;
+        }
+        if(column.numeric) return (value === '') ? null : Number(value);
+        return value;
+    });
+
+    // Groups (nested, alphabetical, empty values last)
+    const collator = new Intl.Collator(undefined, { numeric : true, sensitivity : 'base' });
+
+    function addGroups(list, depth, parentPath, elemParent) {
+
+        if(levels.length === 0) {
+
+            let section = '';
+
+            for(let entry of list) {
+
+                // Attachments : related and Vault files are separated by a title, unless the view is sorted
+                let entrySection = entry.elem.attr('data-section') || '';
+
+                if(sortColumns.length === 0 && entrySection !== section) {
+                    section = entrySection;
+                    if(section !== '') $('<div></div>').appendTo(elemParent).addClass('attachments-separator').html(section);
+                }
+
+                entry.elem.appendTo(elemParent);
+
+            }
+
+            return;
+
+        }
+
+        if(depth === levels.length) {
+
+            let elemList = $('<div></div>').appendTo(elemParent)
+                .addClass('tiles-group-list')
+                .addClass('tiles')
+                .addClass(settings[id].layout)
+                .addClass(settings[id].contentSize)
+                .addClass(settings[id].surfaceLevel)
+                .addClass(getSurfaceLevel(elemContent));
+
+            if(settings[id].layout === 'grid') elemList.addClass('wide');
+
+            for(let entry of list) {
+                entry.elem.appendTo(elemList).attr('data-group-path', parentPath.join(GROUPING_SEPARATOR));
+            }
+
+            return;
+
+        }
+
+        let groups = new Map();
+
+        for(let entry of list) {
+            let key = entry.values[levels[depth].fieldId];
+            if(!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(entry);
+        }
+
+        let keys = Array.from(groups.keys()).sort(function(a, b) {
+            if(a === '' && b !== '') return  1;
+            if(b === '' && a !== '') return -1;
+            return collator.compare(a, b);
+        });
+
+        for(let key of keys) {
+            let path      = parentPath.concat([key]);
+            let elemGroup = genPanelTilesGroup(id, depth, levels[depth], key, path, elemParent);
+            addGroups(groups.get(key), depth + 1, path, elemGroup.children('.tiles-group-dynamic-body'));
+        }
+
+    }
+
+    addGroups(active, 0, [], elemContent);
+
+    for(let entry of filtered) entry.elem.appendTo(elemContent);
+
+    elemContent.toggleClass('with-dynamic-groups', levels.length > 0);
+
+    updatePanelTilesGroupCounts(id);
+    updatePanelTilesGroupVisibility(id);
+    updatePanelCalculations(id);
+    updatePanelGroupingControls(id);
+
+}
+function genPanelTilesGroup(id, depth, column, key, path, elemParent) {
+
+    let pathKey   = path.join(GROUPING_SEPARATOR);
+
+    let elemGroup = $('<div></div>').appendTo(elemParent)
+        .addClass('tiles-group-dynamic')
+        .attr('data-level', depth)
+        .attr('data-path', pathKey);
+
+    let elemTitle = $('<div></div>').appendTo(elemGroup)
+        .addClass('tiles-group-dynamic-title')
+        .css('--group-level', depth)
+        .attr('title', 'Click to collapse or expand, shift+click to include all subgroups')
+        .click(function(e) {
+            togglePanelGroup(id, pathKey, e.shiftKey);
+        });
+
+    $('<span></span>').appendTo(elemTitle).addClass('group-title-column').html(column.title);
+    $('<span></span>').appendTo(elemTitle).addClass('group-title-separator').html('▪︎');
+    $('<span></span>').appendTo(elemTitle).addClass('group-title-name').text(isBlank(key) ? '(empty)' : key);
+    $('<span></span>').appendTo(elemTitle).addClass('group-title-count');
+
+    $('<span></span>').appendTo(elemTitle)
+        .addClass('group-title-remove')
+        .addClass('icon')
+        .addClass('icon-close')
+        .attr('title', 'Remove this grouping level')
+        .click(function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            removePanelGroupLevel(id, depth);
+        });
+
+    $('<div></div>').appendTo(elemGroup).addClass('tiles-group-dynamic-body');
+
+    return elemGroup;
+
+}
+function updatePanelTilesGroupCounts(id) {
+
+    $('#' + id + '-content').find('.tiles-group-dynamic').each(function() {
+        $(this).children('.tiles-group-dynamic-title').find('.group-title-count').html('(' + $(this).find('.tile.content-item').length + ')');
+    });
+
+}
+function updatePanelTilesGroupVisibility(id) {
+
+    $('#' + id + '-content').find('.tiles-group-dynamic').each(function() {
+
+        let elemGroup   = $(this);
+        let isCollapsed = !!settings[id].groupCollapsed[elemGroup.attr('data-path')];
+
+        elemGroup.children('.tiles-group-dynamic-title').toggleClass('collapsed', isCollapsed);
+        elemGroup.children('.tiles-group-dynamic-body' ).toggleClass('group-collapsed', isCollapsed);
+
+    });
+
+}
+
+// Sort levels managed in the side panel
+function addPanelSortLevel(id, fieldId) {
+
+    if(settings[id].sortLevels.some(function(level) { return level.fieldId === fieldId; })) return;
+
+    settings[id].sortLevels.push({ fieldId : fieldId, direction : 'asc' });
+
+    applyPanelGrouping(id);
+
+}
+function removePanelSortLevel(id, index) {
+
+    settings[id].sortLevels.splice(index, 1);
+
+    applyPanelGrouping(id);
+
+}
+function movePanelSortLevel(id, from, to) {
+
+    let levels = settings[id].sortLevels;
+
+    if(to < 0 || to >= levels.length || from === to) return;
+
+    levels.splice(to, 0, levels.splice(from, 1)[0]);
+
+    applyPanelGrouping(id);
+
+}
+function togglePanelSortDirection(id, index) {
+
+    let level = settings[id].sortLevels[index];
+
+    level.direction = (level.direction === 'asc') ? 'desc' : 'asc';
+
+    applyPanelGrouping(id);
+
+}
+function clearPanelView(id) {
+
+    settings[id].groupLevels    = [];
+    settings[id].groupCollapsed = {};
+    settings[id].sortLevels     = [];
+    settings[id].filterLevels   = {};
+    settings[id].chartLevels    = [];
+    settings[id].chartSelectedOnly = false;
+
+    applyPanelGrouping(id);
+
+}
+function hasPanelViewActive(id) {
+
+    return (settings[id].groupLevels.length > 0) || (settings[id].sortLevels.length > 0) || (Object.keys(settings[id].filterLevels).length > 0) || ((settings[id].chartLevels || []).length > 0);
+
+}
+
+// View preferences (grouping, sorting, filtering) : stored per application url in the browser
+function getPanelViewStorageKey(id) {
+
+    return 'plm-extensions.view:' + window.location.pathname + ':' + id;
+
+}
+function loadViewControlPanelPreference(id) {
+
+    let preference = { groupLevels : [], sortLevels : [], filterLevels : {}, chartLevels : getPanelStandardCharts(id), chartSelectedOnly : false };
+
+    try {
+
+        let stored = JSON.parse(localStorage.getItem(getPanelViewStorageKey(id)));
+
+        // Earlier versions stored the grouping levels only, as array
+        if(stored === null) stored = JSON.parse(localStorage.getItem('plm-extensions.grouping:' + window.location.pathname + ':' + id));
+
+        if(Array.isArray(stored)) stored = { groupLevels : stored };
+
+        if(!isBlank(stored) && typeof stored === 'object') {
+
+            if(Array.isArray(stored.groupLevels)) {
+                preference.groupLevels = stored.groupLevels.filter(function(fieldId) { return typeof fieldId === 'string'; });
+            }
+
+            if(Array.isArray(stored.sortLevels)) {
+                preference.sortLevels = stored.sortLevels
+                    .filter(function(level) { return !isBlank(level) && typeof level.fieldId === 'string'; })
+                    .map(function(level) { return { fieldId : level.fieldId, direction : (level.direction === 'desc') ? 'desc' : 'asc' }; });
+            }
+
+            if(Array.isArray(stored.chartLevels)) {
+                preference.chartLevels = stored.chartLevels
+                    .filter(function(level) { return !isBlank(level) && typeof level.fieldId === 'string'; })
+                    .map(function(level) { return { fieldId : level.fieldId, type : getPanelChartType(level.type).id }; });
+            }
+
+            preference.chartSelectedOnly = (stored.chartSelectedOnly === true);
+
+            if(!isBlank(stored.filterLevels) && typeof stored.filterLevels === 'object') {
+                for(let fieldId of Object.keys(stored.filterLevels)) {
+                    if(Array.isArray(stored.filterLevels[fieldId]) && (stored.filterLevels[fieldId].length > 0)) {
+                        preference.filterLevels[fieldId] = stored.filterLevels[fieldId].map(String);
+                    }
+                }
+            }
+
+        }
+
+    } catch(error) {}
+
+    return preference;
+
+}
+function getViewControlPanelState(id) {
+
+    return {
+        groupLevels  : settings[id].grouping  ? settings[id].groupLevels  : [],
+        sortLevels   : settings[id].sorting   ? settings[id].sortLevels   : [],
+        filterLevels : settings[id].filtering ? settings[id].filterLevels : {},
+        chartLevels  : settings[id].charts    ? settings[id].chartLevels  : undefined, // not stored when charts are not enabled, so standard charts can be added later
+        chartSelectedOnly : (settings[id].charts && settings[id].multiSelect) ? settings[id].chartSelectedOnly : false
+    };
+
+}
+function getViewControlPanelSignature(view) {
+
+    return JSON.stringify([
+        view.groupLevels,
+        view.sortLevels.map(function(level) { return [level.fieldId, level.direction]; }),
+        Object.keys(view.filterLevels).sort().map(function(fieldId) { return [fieldId, view.filterLevels[fieldId].slice().sort()]; }),
+        (view.chartLevels || []).map(function(level) { return [level.fieldId, level.type]; }),
+        view.chartSelectedOnly === true
+    ]);
+
+}
+function saveViewControlPanelPreference(id) {
+
+    let view = getViewControlPanelState(id);
+
+    try {
+
+        if(getViewControlPanelSignature(view) === getViewControlPanelSignature({ groupLevels : [], sortLevels : [], filterLevels : {}, chartLevels : getPanelStandardCharts(id), chartSelectedOnly : false })) {
+            localStorage.removeItem(getPanelViewStorageKey(id));
+        } else {
+            localStorage.setItem(getPanelViewStorageKey(id), JSON.stringify(view));
+        }
+
+        localStorage.removeItem('plm-extensions.grouping:' + window.location.pathname + ':' + id);
+
+    } catch(error) {
+        console.log('Could not save view preferences', error);
+    }
+
+}
+function isViewControlPanelPreferenceSaved(id) {
+
+    return getViewControlPanelSignature(loadViewControlPanelPreference(id)) === getViewControlPanelSignature(getViewControlPanelState(id));
+
+}
+
+
+// Panel Controls : CHARTS --------------------------------------------------------------
+// Lets users add charts of column data above a table panel (enabled per panel with setting
+// 'charts'). A chart counts the rows per value of its column, takes all filters except its
+// own into account, and highlights the values the column is currently filtered for.
+// Clicking a chart element filters the table (shift+click adds to the current filters).
+// When rows are grouped, bar and line charts are stacked by the first grouping level.
+// Charts only support table layouts. Chart.js is loaded on demand when not present in the page.
+// --------------------------------------------------------------------------------------
+const PANEL_CHART_TYPES = [
+    { id : 'bar'       , title : 'Bar chart'           , icon : 'icon-bar-chart'   , chartType : 'bar'     , axis : 'x' },
+    { id : 'horizontal', title : 'Horizontal bar chart', icon : 'icon-bar-chart'   , chartType : 'bar'     , axis : 'y', rotate : true },
+    { id : 'line'      , title : 'Line chart'          , icon : 'icon-line-chart'  , chartType : 'line'    , axis : 'x' },
+    { id : 'pie'       , title : 'Pie chart'           , icon : 'icon-pie-chart'   , chartType : 'pie'     , round : true },
+    { id : 'doughnut'  , title : 'Doughnut chart'      , icon : 'icon-donut-chart' , chartType : 'doughnut', round : true }
+];
+const PANEL_CHART_MAX_CATEGORIES = 20;
+const PANEL_CHART_COLORS_FALLBACK = ['#CE6565', '#E0AF4B', '#E1E154', '#90D847', '#3BD23B', '#3BC580', '#3BBABA', '#689ED4', '#5178C8', '#9C6BCE', '#D467D4', '#CE5C95'];
+let panelChartLibrary = null;
+
+function getPanelChartPalette() {
+
+    // Colors of the server settings (exports.colors.list), injected in the page as 'colors'
+    if(typeof colors !== 'undefined' && !isBlank(colors) && Array.isArray(colors.list) && colors.list.length > 0) return colors.list;
+
+    return PANEL_CHART_COLORS_FALLBACK;
+
+}
+function getPanelChartMainColor() {
+
+    // Charts with a single series use the primary blue of the settings
+    if(typeof colors !== 'undefined' && !isBlank(colors) && typeof colors.blue === 'string') return colors.blue;
+
+    return getPanelChartPalette()[0];
+
+}
+function getPanelChartType(typeId) {
+
+    const aliases = { column : 'bar', 'horizontal-bar' : 'horizontal', donut : 'doughnut' };
+
+    typeId = String(typeId || '').toLowerCase();
+    typeId = aliases[typeId] || typeId;
+
+    return PANEL_CHART_TYPES.find(function(type) { return type.id === typeId; }) || PANEL_CHART_TYPES[0];
+
+}
+function getPanelStandardCharts(id) {
+
+    // Charts predefined by admins with setting 'standardCharts' : [{ fieldId, type }]
+    let list   = settings[id].standardCharts;
+    let levels = [];
+
+    if(!Array.isArray(list)) return levels;
+
+    for(let entry of list) {
+        if(isBlank(entry) || typeof entry.fieldId !== 'string' || entry.fieldId === '') continue;
+        if(levels.some(function(level) { return level.fieldId === entry.fieldId; })) continue;
+        levels.push({ fieldId : entry.fieldId, type : getPanelChartType(entry.type).id });
+    }
+
+    return levels;
+
+}
+function loadPanelChartLibrary() {
+
+    if(typeof Chart !== 'undefined') return Promise.resolve(true);
+
+    if(panelChartLibrary === null) {
+        panelChartLibrary = new Promise(function(resolve) {
+            $.ajax({ url : 'https://cdn.jsdelivr.net/npm/chart.js', dataType : 'script', cache : true })
+                .done(function() { resolve(typeof Chart !== 'undefined'); })
+                .fail(function() { panelChartLibrary = null; resolve(false); });
+        });
+    }
+
+    return panelChartLibrary;
+
+}
+function togglePanelChart(id, fieldId) {
+
+    if(settings[id].chartLevels.some(function(level) { return level.fieldId === fieldId; })) removePanelChart(id, fieldId);
+    else addPanelChart(id, fieldId);
+
+}
+function addPanelChart(id, fieldId) {
+
+    if(settings[id].chartLevels.some(function(level) { return level.fieldId === fieldId; })) return;
+
+    settings[id].chartLevels.push({ fieldId : fieldId, type : 'bar' });
+
+    updatePanelGroupingControls(id);
+
+}
+function removePanelChart(id, fieldId) {
+
+    settings[id].chartLevels = settings[id].chartLevels.filter(function(level) { return level.fieldId !== fieldId; });
+
+    updatePanelGroupingControls(id);
+
+}
+function movePanelChart(id, from, to) {
+
+    let levels = settings[id].chartLevels;
+
+    if(to < 0 || to >= levels.length || from === to) return;
+
+    levels.splice(to, 0, levels.splice(from, 1)[0]);
+
+    updatePanelGroupingControls(id);
+
+}
+function setPanelChartType(id, fieldId, typeId) {
+
+    let level = settings[id].chartLevels.find(function(l) { return l.fieldId === fieldId; });
+
+    if(isBlank(level)) return;
+
+    level.type = getPanelChartType(typeId).id;
+
+    updatePanelGroupingControls(id);
+
+}
+function setPanelChartsSelectedOnly(id, selectedOnly) {
+
+    settings[id].chartSelectedOnly = selectedOnly;
+
+    updatePanelGroupingControls(id);
+
+}
+function refreshPanelCharts(id) {
+
+    if(isBlank(settings[id]) || !settings[id].charts) return;
+
+    clearTimeout(settings[id].chartTimer);
+
+    settings[id].chartTimer = setTimeout(function() { renderPanelCharts(id); }, 30);
+
+}
+function destroyPanelCharts(id, onlyDetached) {
+
+    let instances = settings[id].chartInstances || {};
+
+    for(let fieldId of Object.keys(instances)) {
+        if(onlyDetached && document.body.contains(instances[fieldId].canvas)) continue;
+        instances[fieldId].destroy();
+        delete instances[fieldId];
+    }
+
+}
+function renderPanelCharts(id) {
+
+    if(isBlank(settings[id])) return;
+
+    settings[id].chartInstances = settings[id].chartInstances || {};
+
+    // Reloading a panel replaces its contents, so charts of the former canvases have to go
+    destroyPanelCharts(id, true);
+
+    let elemContent = $('#' + id + '-content');
+    let elemTable   = $('#' + id + '-table');
+    let elemStrip   = elemContent.children('.panel-charts');
+
+    if(elemTable.length === 0 || elemTable.hasClass('rotated')) return;
+
+    let columns = getPanelGroupingColumns(id);
+    let levels  = settings[id].chartLevels.filter(function(level) {
+        return columns.some(function(c) { return c.fieldId === level.fieldId && c.groupable; });
+    });
+
+    updatePanelChartIndicators(id);
+
+    if(levels.length === 0) {
+        destroyPanelCharts(id, false);
+        elemStrip.remove();
+        return;
+    }
+
+    if(elemStrip.length === 0) elemStrip = $('<div></div>').prependTo(elemContent).addClass('panel-charts');
+
+    renderPanelChartsToolbar(id, elemStrip);
+
+    // Remove cards of charts no longer defined, add missing cards and keep their order
+    elemStrip.children('.panel-chart').each(function() {
+        let fieldId = $(this).attr('data-field-id');
+        if(!levels.some(function(level) { return level.fieldId === fieldId; })) {
+            if(settings[id].chartInstances[fieldId]) { settings[id].chartInstances[fieldId].destroy(); delete settings[id].chartInstances[fieldId]; }
+            $(this).remove();
+        }
+    });
+
+    function getCard(level) {
+        return elemStrip.children('.panel-chart').filter(function() { return $(this).attr('data-field-id') === level.fieldId; });
+    }
+
+    for(let level of levels) {
+
+        let elemCard = getCard(level);
+
+        if(elemCard.length === 0) elemCard = genPanelChartCard(id, level, columns);
+
+        let elemAtPosition = elemStrip.children('.panel-chart').get(levels.indexOf(level));
+
+        if(elemAtPosition !== elemCard.get(0)) {
+            if(isBlank(elemAtPosition)) elemCard.appendTo(elemStrip); else elemCard.insertBefore(elemAtPosition);
+        }
+
+        elemCard.find('.panel-chart-type').each(function() {
+            $(this).toggleClass('active', $(this).attr('data-type') === level.type);
+        });
+
+    }
+
+    loadPanelChartLibrary().then(function(isLoaded) {
+
+        for(let level of levels) {
+
+            let elemCard = getCard(level);
+
+            if(elemCard.length === 0) continue;
+
+            if(isLoaded) drawPanelChart(id, level, columns, elemCard);
+            else elemCard.addClass('empty').find('.panel-chart-message').html('Chart library could not be loaded');
+
+        }
+
+    });
+
+}
+function updatePanelChartIndicators(id) {
+
+    $('#' + id + '-table').find('thead th.chartable').each(function() {
+
+        let elemHeader = $(this);
+        let hasChart   = settings[id].chartLevels.some(function(level) { return level.fieldId === elemHeader.attr('data-id'); });
+        let elemIcon   = elemHeader.find('.panel-view-control-action-chart');
+
+        elemIcon.toggleClass('active', hasChart);
+        elemIcon.attr('title', hasChart ? 'Remove the chart of this column' : 'Add a chart of this column');
+
+    });
+
+}
+function renderPanelChartsToolbar(id, elemStrip) {
+
+    let elemToolbar = elemStrip.children('.panel-charts-toolbar');
+
+    if(elemToolbar.length === 0) elemToolbar = $('<div></div>').prependTo(elemStrip).addClass('panel-charts-toolbar');
+
+    elemToolbar.html('');
+
+    let isSaved = isViewControlPanelPreferenceSaved(id);
+
+    $('<div></div>').appendTo(elemToolbar)
+        .addClass('button').addClass('icon').addClass('xs').addClass('icon-save')
+        .toggleClass('disabled', isSaved)
+        .attr('title', isSaved ? 'Charts and view are saved as your preference' : 'Save charts and view as your preference')
+        .click(function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if(isViewControlPanelPreferenceSaved(id)) return;
+            saveViewControlPanelPreference(id);
+            updatePanelGroupingControls(id);
+        });
+
+    if(settings[id].multiSelect) {
+
+        $('<div></div>').appendTo(elemToolbar)
+            .addClass('button').addClass('icon').addClass('xs').addClass('icon-filter-selected')
+            .toggleClass('selected', settings[id].chartSelectedOnly)
+            .attr('title', settings[id].chartSelectedOnly ? 'Charts show selected data only. Click to show all data' : 'Click to show selected data only')
+            .click(function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                setPanelChartsSelectedOnly(id, !settings[id].chartSelectedOnly);
+            });
+
+    }
+
+    $('<div></div>').appendTo(elemToolbar)
+        .addClass('button').addClass('icon').addClass('xs')
+        .html('content_copy')
+        .attr('title', 'Copy all charts to the clipboard as image')
+        .click(function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            copyPanelChartsToClipboard(id, $(this));
+        });
+
+    if(Object.keys(settings[id].filterLevels || {}).length > 0) {
+
+        $('<div></div>').appendTo(elemToolbar)
+            .addClass('button').addClass('icon').addClass('xs')
+            .html('filter_alt_off')
+            .attr('title', 'Clear all filters')
+            .click(function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                clearPanelFilters(id);
+            });
+
+    }
+
+}
+function copyPanelChartsToClipboard(id, elemButton) {
+
+    let elemStrip = $('#' + id + '-content').children('.panel-charts');
+    let cards     = elemStrip.children('.panel-chart').toArray();
+
+    if(cards.length === 0) return;
+
+    if(!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+        showErrorMessage('Copy not supported', 'Copying images requires a browser with clipboard support and a secure (https) connection');
+        return;
+    }
+
+    // All charts are drawn side by side on one canvas, as shown in the panel
+    const scale  = window.devicePixelRatio || 1;
+    const margin = 8;
+    const gap    = 8;
+    let   width  = margin * 2 + gap * (cards.length - 1);
+    let   height = margin * 2;
+
+    for(let card of cards) { width += card.offsetWidth; height = Math.max(height, card.offsetHeight + margin * 2); }
+
+    let canvas = document.createElement('canvas');
+        canvas.width  = Math.round(width  * scale);
+        canvas.height = Math.round(height * scale);
+
+    let ctx = canvas.getContext('2d');
+
+    ctx.scale(scale, scale);
+    ctx.fillStyle = getPanelChartBackground(elemStrip);
+    ctx.fillRect(0, 0, width, height);
+
+    let x = margin;
+
+    for(let card of cards) {
+
+        let elemCard   = $(card);
+        let cardRect   = card.getBoundingClientRect();
+        let styles     = getComputedStyle(card);
+        let elemTitle  = elemCard.find('.panel-chart-title').get(0);
+        let titleStyle = getComputedStyle(elemTitle);
+        let elemBody   = elemCard.find('.panel-chart-body').get(0);
+        let bodyRect   = elemBody.getBoundingClientRect();
+        let title      = elemTitle.textContent;
+        let maxWidth   = card.offsetWidth - 20;
+
+        ctx.fillStyle = styles.backgroundColor;
+        ctx.beginPath();
+        if(ctx.roundRect) ctx.roundRect(x, margin, card.offsetWidth, card.offsetHeight, 4); else ctx.rect(x, margin, card.offsetWidth, card.offsetHeight);
+        ctx.fill();
+
+        ctx.font         = 'bold ' + titleStyle.fontSize + ' ' + titleStyle.fontFamily;
+        ctx.fillStyle    = titleStyle.color;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign    = 'left';
+
+        while(title.length > 1 && ctx.measureText(title).width > maxWidth) title = title.slice(0, -2) + '…';
+
+        ctx.fillText(title, x + 10, margin + 6 + 13);
+
+        let left = x + (bodyRect.left - cardRect.left);
+        let top  = margin + (bodyRect.top - cardRect.top);
+
+        if(elemCard.hasClass('empty')) {
+            ctx.font      = titleStyle.fontSize + ' ' + titleStyle.fontFamily;
+            ctx.textAlign = 'center';
+            ctx.fillText(elemCard.find('.panel-chart-message').text(), left + bodyRect.width / 2, top + bodyRect.height / 2);
+        } else {
+            ctx.drawImage(elemCard.find('canvas').get(0), left, top, bodyRect.width, bodyRect.height);
+        }
+
+        x += card.offsetWidth + gap;
+
+    }
+
+    let blob = new Promise(function(resolve) { canvas.toBlob(resolve, 'image/png'); });
+
+    navigator.clipboard.write([new ClipboardItem({ 'image/png' : blob })]).then(function() {
+        elemButton.html('check');
+        setTimeout(function() { elemButton.html('content_copy'); }, 1500);
+    }).catch(function(error) {
+        showErrorMessage('Could not copy charts', error.message || String(error));
+    });
+
+}
+function getPanelChartBackground(elem) {
+
+    let element = elem.get(0);
+
+    while(element) {
+        let color = getComputedStyle(element).backgroundColor;
+        if(color && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)') return color;
+        element = element.parentElement;
+    }
+
+    return '#ffffff';
+
+}
+function genPanelChartCard(id, level, columns) {
+
+    let column   = columns.find(function(c) { return c.fieldId === level.fieldId; });
+    let elemCard = $('<div></div>').addClass('panel-chart').attr('data-field-id', level.fieldId);
+    let elemHead = $('<div></div>').appendTo(elemCard).addClass('panel-chart-header');
+
+    $('<div></div>').appendTo(elemHead).addClass('panel-chart-title').text(column.title);
+
+    let elemTypes = $('<div></div>').appendTo(elemHead).addClass('panel-chart-types');
+
+    for(let type of PANEL_CHART_TYPES) {
+        $('<div></div>').appendTo(elemTypes)
+            .addClass('panel-chart-type').addClass('icon').addClass(type.icon)
+            .toggleClass('rotate', type.rotate === true)
+            .attr('data-type', type.id)
+            .attr('title', type.title)
+            .click(function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                setPanelChartType(id, level.fieldId, type.id);
+            });
+    }
+
+    $('<div></div>').appendTo(elemHead)
+        .addClass('panel-chart-close').addClass('icon').addClass('icon-close')
+        .attr('title', 'Remove this chart')
+        .click(function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            removePanelChart(id, level.fieldId);
+        });
+
+    let elemBody = $('<div></div>').appendTo(elemCard).addClass('panel-chart-body');
+
+    $('<canvas></canvas>').appendTo(elemBody);
+    $('<div></div>').appendTo(elemBody).addClass('panel-chart-message');
+
+    return elemCard;
+
+}
+function getPanelChartData(id, level, columns) {
+
+    let column         = columns.find(function(c) { return c.fieldId === level.fieldId; });
+    let type           = getPanelChartType(level.type);
+    let selectedOnly   = settings[id].multiSelect && settings[id].chartSelectedOnly;
+    let filterColumns  = [];
+    let stackColumn    = null;
+    let rows           = [];
+    const collator     = new Intl.Collator(undefined, { numeric : true, sensitivity : 'base' });
+
+    // Numbers of grouped rows are summed per group of the first grouping level (e.g. effort per priority), so the
+    // categories of such a chart are the values of that grouping column and not those of the chart's own column
+    let categoryColumn = column;
+
+    if(column.numeric) {
+        for(let fieldId of (settings[id].groupLevels || [])) {
+            if(fieldId === level.fieldId) continue;
+            let groupColumn = columns.find(function(c) { return c.fieldId === fieldId && c.groupable; });
+            if(!isBlank(groupColumn)) { categoryColumn = groupColumn; break; }
+        }
+    }
+
+    let isAggregate = (categoryColumn !== column);
+
+    // All column filters except the one of the categories' column, so users can always widen it
+    for(let fieldId of Object.keys(settings[id].filterLevels || {})) {
+        if(fieldId === categoryColumn.fieldId) continue;
+        let filterColumn = columns.find(function(c) { return c.fieldId === fieldId && c.groupable; });
+        if(!isBlank(filterColumn)) filterColumns.push({ column : filterColumn, values : new Set(settings[id].filterLevels[fieldId]) });
+    }
+
+    // Rows are stacked by the first grouping level (bar and line charts only)
+    if(!type.round && !isAggregate) {
+        for(let fieldId of (settings[id].groupLevels || [])) {
+            if(fieldId === level.fieldId) continue;
+            stackColumn = columns.find(function(c) { return c.fieldId === fieldId && c.groupable; }) || null;
+            if(stackColumn !== null) break;
+        }
+    }
+
+    // Rows of collapsed tree nodes are hidden but part of the data
+    let rowSelector = isPanelTree(id) ? 'tr.content-item' : 'tr.content-item:not(.hidden)';
+
+    $('#' + id + '-tbody').children(rowSelector).each(function() {
+
+        let elemRow = $(this);
+
+        if(selectedOnly && !elemRow.hasClass('selected')) return;
+
+        if(!elemRow.hasClass('new')) {
+            let match = filterColumns.every(function(filter) {
+                return filter.values.has(getPanelGroupCellValue(elemRow.children().eq(filter.column.index)));
+            });
+            if(!match) return;
+        }
+
+        let elemCell = elemRow.children().eq(column.index);
+        let elemCat  = elemRow.children().eq(categoryColumn.index);
+        let num      = column.numeric ? getPanelGroupCellNumber(elemCell) : null;
+
+        if(column.numeric && num === null) return; // nothing to plot
+
+        rows.push({
+            value    : getPanelGroupCellValue(elemCat), // as used by column filters
+            stackKey : (stackColumn === null) ? '' : getPanelGroupCellValue(elemRow.children().eq(stackColumn.index)),
+            num      : num,
+            weight   : column.numeric ? num : 1, // numbers are charted by their value, everything else by number of rows
+            sort     : categoryColumn.numeric ? null : getPanelSortValue(elemCat, categoryColumn)
+        });
+
+    });
+
+    // Every row gets assigned to a category (row.cat), numbers are charted by their value, not by their text
+    let categories = (column.numeric && !isAggregate) ? getPanelChartNumericCategories(rows, type) : getPanelChartValueCategories(rows, categoryColumn, type, collator, isAggregate);
+
+    // Series : a single one without grouping, otherwise one per value of the stack column
+    let counts = categories.map(function() { return new Map(); }); // category -> Map(stack key -> row count)
+    let series = [];
+
+    for(let row of rows) counts[row.cat].set(row.stackKey, (counts[row.cat].get(row.stackKey) || 0) + row.weight);
+
+    function countOf(index, keys) {
+        let sum = keys.reduce(function(total, key) { return total + (counts[index].get(key) || 0); }, 0);
+        return Math.round(sum * 1e9) / 1e9;
+    }
+
+    let valueLabel = column.numeric ? 'Sum of ' + column.title : 'Rows';
+
+    if(stackColumn === null) {
+
+        series.push({ label : valueLabel, data : categories.map(function(cat, index) { return countOf(index, ['']); }) });
+
+    } else {
+
+        let stackKeys = Array.from(new Set(rows.map(function(row) { return row.stackKey; }))).sort(function(a, b) {
+            if(a === '' && b !== '') return  1;
+            if(b === '' && a !== '') return -1;
+            return collator.compare(a, b);
+        });
+
+        // Colors are never cycled, series beyond the palette are merged into 'Other'
+        let keep = stackKeys.slice(0, (stackKeys.length > getPanelChartPalette().length) ? getPanelChartPalette().length - 1 : stackKeys.length);
+        let rest = stackKeys.slice(keep.length);
+
+        for(let key of keep) {
+            series.push({ label : (key === '') ? '(empty)' : key, data : categories.map(function(cat, index) { return countOf(index, [key]); }) });
+        }
+
+        if(rest.length > 0) {
+            series.push({ label : 'Other (' + rest.length + ')', other : true, data : categories.map(function(cat, index) { return countOf(index, rest); }) });
+        }
+
+    }
+
+    return {
+        column       : column,
+        type         : type,
+        categories   : categories,
+        series       : series,
+        stacked      : (stackColumn !== null),
+        stackTitle   : (stackColumn === null) ? '' : stackColumn.title,
+        filterFieldId : categoryColumn.fieldId,
+        groupTitle   : isAggregate ? categoryColumn.title : '',
+        count        : rows.length,
+        valueLabel   : valueLabel,
+        selectedOnly : selectedOnly
+    };
+
+}
+function getPanelChartValueCategories(rows, column, type, collator, alphabetical) {
+
+    // Text, date and other columns : one category per value. Dates are ordered naturally, everything else by frequency. Empty values last
+    let totals   = new Map();
+    let sortKeys = new Map();
+
+    for(let row of rows) {
+        totals.set(row.value, (totals.get(row.value) || 0) + 1);
+        if(!sortKeys.has(row.value)) sortKeys.set(row.value, row.sort);
+    }
+
+    let isNatural = (column.type === 'date');
+    let values    = Array.from(totals.keys());
+
+    values.sort(function(a, b) {
+        if(a === '' && b !== '') return  1;
+        if(b === '' && a !== '') return -1;
+        if(isNatural) {
+            let keyA = sortKeys.get(a);
+            let keyB = sortKeys.get(b);
+            if(isBlank(keyA) && !isBlank(keyB)) return  1;
+            if(isBlank(keyB) && !isBlank(keyA)) return -1;
+            if(!isBlank(keyA) && !isBlank(keyB)) return collator.compare(String(keyA), String(keyB));
+        } else if(!alphabetical && totals.get(a) !== totals.get(b)) {
+            return totals.get(b) - totals.get(a);
+        }
+        return collator.compare(a, b);
+    });
+
+    // Too many values : the most frequent ones are kept, the others are merged into 'Other'
+    let max        = type.round ? getPanelChartPalette().length : PANEL_CHART_MAX_CATEGORIES;
+    let categories = [];
+    let index      = new Map();
+
+    function genCategory(value) { return { label : (value === '') ? '(empty)' : value, values : [value] }; }
+
+    if(values.length > max) {
+        let byCount = values.slice().sort(function(a, b) { return totals.get(b) - totals.get(a); });
+        let keep    = new Set(byCount.slice(0, max - 1));
+        let rest    = values.filter(function(v) { return !keep.has(v); });
+        categories  = values.filter(function(v) { return keep.has(v); }).map(genCategory);
+        categories.push({ label : 'Other (' + rest.length + ')', values : rest, other : true });
+        categories.forEach(function(cat, i) { for(let v of cat.values) index.set(v, i); });
+    } else {
+        categories = values.map(genCategory);
+        categories.forEach(function(cat, i) { index.set(cat.values[0], i); });
+    }
+
+    for(let row of rows) row.cat = index.get(row.value);
+
+    return categories;
+
+}
+function getPanelChartNumericCategories(rows, type) {
+
+    // Numeric columns : one category per number when there are only a few, otherwise ranges. Rows without a number are not charted
+    let numbers  = Array.from(new Set(rows.filter(function(row) { return row.num !== null; }).map(function(row) { return row.num; })));
+    let maxBins  = type.round ? getPanelChartPalette().length - 1 : 10;
+    let sets     = [];
+    let labels   = [];
+    let toBin    = null;
+
+    numbers.sort(function(a, b) { return a - b; });
+
+    function format(number) { return (Math.round(number * 1e9) / 1e9).toLocaleString(undefined, { maximumFractionDigits : 6 }); }
+
+    if(numbers.length <= maxBins) {
+
+        let index = new Map();
+
+        for(let row of rows) {
+            if(row.num === null || index.has(row.num)) continue;
+            index.set(row.num, 0); // label of a number is the text shown in the table, e.g. '40 hours'
+            labels.push({ num : row.num, label : row.value });
+        }
+
+        labels.sort(function(a, b) { return a.num - b.num; });
+        labels.forEach(function(entry, i) { index.set(entry.num, i); });
+
+        toBin = function(num) { return index.get(num); };
+        labels = labels.map(function(entry) { return entry.label; });
+
+    } else {
+
+        let min   = numbers[0];
+        let max   = numbers[numbers.length - 1];
+        let step  = 1;
+        let start = 0;
+        let count = 0;
+
+        // Smallest 'round' step (1, 2, 2.5, 5 times a power of ten) that results in no more ranges than allowed
+        search : for(let power = Math.floor(Math.log10((max - min) / maxBins)) - 1; power < 20; power++) {
+            for(let factor of [1, 2, 2.5, 5]) {
+                step  = factor * Math.pow(10, power);
+                start = Math.floor(min / step) * step;
+                count = Math.floor((max - start) / step + 1e-9) + 1;
+                if(count <= maxBins) break search;
+            }
+        }
+
+        toBin = function(num) { return Math.min(count - 1, Math.floor((num - start) / step + 1e-9)); };
+
+        for(let i = 0; i < count; i++) labels.push(format(start + i * step) + '–' + format(start + (i + 1) * step));
+
+    }
+
+    let categories = labels.map(function(label) { return { label : label, values : [] }; });
+
+    for(let row of rows) {
+        row.cat = toBin(row.num);
+        if(!categories[row.cat].values.includes(row.value)) categories[row.cat].values.push(row.value);
+    }
+
+    return categories;
+
+}
+function drawPanelChart(id, level, columns, elemCard) {
+
+    let data       = getPanelChartData(id, level, columns);
+    let type       = data.type;
+    let elemBody   = elemCard.children('.panel-chart-body');
+    let canvas     = elemBody.children('canvas').get(0);
+    let instances  = settings[id].chartInstances;
+    let isDark     = $('body').hasClass('dark-theme') || $('body').hasClass('black-theme');
+    let palette    = getPanelChartPalette();
+    let mainColor  = getPanelChartMainColor();
+    let styles     = getComputedStyle(elemBody.get(0));
+    let surface    = styles.backgroundColor;
+    let textColor  = styles.color;
+    let gridColor  = 'rgba(128, 128, 128, 0.25)';
+    let otherColor = isDark ? '#8c8c88' : '#9a9a95';
+    let active     = settings[id].filterLevels[data.filterFieldId];
+    let activeSet  = isBlank(active) ? null : new Set(active);
+    let isRound    = (type.round === true);
+    let isNew      = !instances[level.fieldId];
+
+    elemCard.toggleClass('empty', data.count === 0);
+    elemCard.find('.panel-chart-message').html(data.selectedOnly ? 'No rows selected' : 'No data');
+    elemCard.find('.panel-chart-title').text(data.column.title + (data.groupTitle ? ' by ' + data.groupTitle : '')).attr('title',
+        data.column.title + ' : ' + data.count + ' row' + ((data.count === 1) ? '' : 's') + (data.stacked ? ', stacked by ' + data.stackTitle : '') + (data.groupTitle ? ', by ' + data.groupTitle : '') + (data.selectedOnly ? ', selected only' : ''));
+
+    // Values the column is filtered for stay solid, the others are dimmed
+    let isActive = data.categories.map(function(cat) {
+        return (activeSet === null) || cat.values.some(function(v) { return activeSet.has(v); });
+    });
+
+    function seriesColor(seriesIndex) {
+        if(data.series[seriesIndex].other) return otherColor;
+        return (data.series.length === 1) ? mainColor : palette[seriesIndex % palette.length];
+    }
+
+    function color(seriesIndex, categoryIndex) {
+        let base = isRound ? ((data.categories[categoryIndex].other) ? otherColor : palette[categoryIndex % palette.length])
+                           : seriesColor(seriesIndex);
+        return isActive[categoryIndex] ? base : base + '4d';
+    }
+
+    let datasets = data.series.map(function(series, seriesIndex) {
+
+        let colors = data.categories.map(function(cat, categoryIndex) { return color(seriesIndex, categoryIndex); });
+        let solid  = seriesColor(seriesIndex);
+
+        if(isRound) return { label : data.valueLabel, data : series.data, backgroundColor : colors, borderColor : surface, borderWidth : 2 };
+
+        if(type.chartType === 'line') {
+            return {
+                label : series.label, data : series.data, borderColor : solid, borderWidth : 2, tension : 0,
+                backgroundColor : colors, pointBackgroundColor : colors, pointBorderColor : surface,
+                pointBorderWidth : 2, pointRadius : 4, pointHoverRadius : 5, pointHitRadius : 10
+            };
+        }
+
+        return {
+            label : series.label, data : series.data, backgroundColor : colors,
+            borderColor : surface, borderWidth : data.stacked ? 2 : 0, borderRadius : 4, borderSkipped : false,
+            maxBarThickness : 28
+        };
+
+    });
+
+    let axis = (type.axis === 'y') ? 'y' : 'x';
+    let tick = { color : textColor, font : { size : 11 } };
+
+    let categoryScale = {
+        stacked : data.stacked,
+        grid    : { display : false },
+        ticks   : Object.assign({}, tick, { autoSkip : true, maxRotation : 45, callback : function(value) {
+            let label = this.getLabelForValue(value);
+            return (label.length > 14) ? label.slice(0, 13) + '…' : label;
+        } })
+    };
+
+    let valueScale = {
+        stacked     : data.stacked,
+        beginAtZero : true,
+        grid        : { color : gridColor },
+        border      : { display : false },
+        ticks       : Object.assign({}, tick, data.column.numeric ? {} : { precision : 0 })
+    };
+
+    let options = {
+        responsive          : true,
+        maintainAspectRatio : false,
+        indexAxis           : axis,
+        animation           : { duration : isNew ? 400 : 200 },
+        interaction         : { mode : 'nearest', intersect : true },
+        onClick : function(event, elements) {
+            if(elements.length === 0) return;
+            filterPanelByChart(id, data.filterFieldId, data.categories[elements[0].index].values, !!(event.native && event.native.shiftKey));
+        },
+        onHover : function(event, elements) {
+            if(event.native) event.native.target.style.cursor = (elements.length > 0) ? 'pointer' : 'default';
+        },
+        plugins : {
+            legend  : {
+                display  : isRound || (datasets.length > 1),
+                position : isRound ? 'right' : 'bottom',
+                labels   : { boxWidth : 10, boxHeight : 10, color : textColor, font : { size : 11 } }
+            },
+            tooltip : { }
+        }
+    };
+
+    if(isRound) {
+
+        // Slices are the categories, so the legend lists those (clicking them does not hide slices)
+        options.plugins.legend.onClick = function() {};
+        options.plugins.legend.labels.generateLabels = function() {
+            return data.categories.map(function(cat, index) {
+                return { text : (cat.label.length > 16) ? cat.label.slice(0, 15) + '…' : cat.label, fillStyle : color(0, index), strokeStyle : 'transparent', fontColor : textColor, index : index };
+            });
+        };
+        options.plugins.tooltip.callbacks = { title : function(items) { return data.categories[items[0].dataIndex].label; } };
+
+    } else {
+
+        options.scales = {};
+        options.scales[axis] = categoryScale;
+        options.scales[(axis === 'x') ? 'y' : 'x'] = valueScale;
+
+    }
+
+    // Charts whose data did not change stay as they are, e.g. when another chart is added or removed
+    let signature = [type.id, data.stacked, datasets.length > 1].join('|');
+    let hash      = JSON.stringify([signature, isDark, data.categories.map(function(cat) { return cat.label; }),
+                                    datasets.map(function(d) { return [d.label, d.data, d.backgroundColor]; })]);
+    let instance  = instances[level.fieldId];
+
+    if(instance && instance.panelHash === hash) return;
+
+    // Update in place when the kind of chart did not change, otherwise draw it again
+
+    if(instance && instance.panelSignature === signature) {
+        instance.data.labels   = data.categories.map(function(cat) { return cat.label; });
+        instance.data.datasets = datasets;
+        instance.options       = options;
+        instance.panelHash     = hash;
+        instance.update();
+        return;
+    }
+
+    if(instance) instance.destroy();
+
+    instance = new Chart(canvas, {
+        type    : type.chartType,
+        data    : { labels : data.categories.map(function(cat) { return cat.label; }), datasets : datasets },
+        options : options
+    });
+
+    instance.panelSignature  = signature;
+    instance.panelHash       = hash;
+    instances[level.fieldId] = instance;
+
+}
+function filterPanelByChart(id, fieldId, values, isShift) {
+
+    let levels  = settings[id].filterLevels;
+    let current = levels[fieldId];
+
+    if(isShift) { // add to the current filters, clicking an active value again takes it out
+
+        if(isBlank(current)) {
+            levels[fieldId] = values.slice();
+        } else if(values.every(function(v) { return current.includes(v); })) {
+            let rest = current.filter(function(v) { return !values.includes(v); });
+            if(rest.length === 0) delete levels[fieldId]; else levels[fieldId] = rest;
+        } else {
+            levels[fieldId] = current.concat(values.filter(function(v) { return !current.includes(v); }));
+        }
+
+    } else { // replace the current filters, clicking the only active value again clears them
+
+        let isOnly = (Object.keys(levels).length === 1) && !isBlank(current) && (current.length === values.length) && values.every(function(v) { return current.includes(v); });
+
+        settings[id].filterLevels = isOnly ? {} : { [fieldId] : values.slice() };
+
+    }
+
+    applyPanelGrouping(id);
+
+}
+
+
 // Pagination : Load next page
 function panelPaginationLoadNext(panelSettings) {
 
@@ -7157,16 +10610,57 @@ function clickSelectAllCheckboxDone(e, elemCheckbox) {}
 function clickContentItemCheckbox(e, elemCheckbox) {
 
     e.preventDefault();
+    e.stopPropagation();
 
     let elemContentItem = elemCheckbox.closest('.content-item');
     let elemTop         = elemCheckbox.closest('.panel-top');
+    let elemLast        = elemContentItem.siblings('.last');
     let id              = elemTop.attr('id');
+    let indexLast       = -1;
+    let indexItem       = elemContentItem.index();
 
     if(elemContentItem.length === 0) return;
 
-    elemContentItem.toggleClass('checked');
+    if(e.shiftKey) {
+        if(elemLast.length > 0) {
+            indexLast = elemLast.index();
+        }
+    }    
 
-    if(elemContentItem.hasClass('checked')) elemContentItem.addClass('selected'); else elemContentItem.removeClass('selected');
+    elemTop.find('.last').removeClass('last');
+
+    elemContentItem.toggleClass('checked').addClass('last');
+
+    const isChecked      = elemContentItem.hasClass('checked');
+    const hasChildren    = elemContentItem.hasClass('node');
+    const selectChildren = settings[id].parentSelectsChildren;
+
+    if(indexLast < 0) {
+
+        if(isChecked) elemContentItem.addClass('selected'); else elemContentItem.removeClass('selected');
+
+    } else {
+
+        let min = (indexLast <= indexItem) ? indexLast : indexItem;
+        let max = (indexLast >= indexItem) ? indexLast : indexItem;
+
+        for(min; min < max; min++) {
+            let elemItem = elemTop.find('.content-item').eq(min);
+            if(isChecked) elemItem.addClass('checked').addClass('selected');
+            else elemItem.removeClass('checked').removeClass('selected');
+        }
+
+    }
+
+    if(hasChildren) {
+        if(selectChildren !== 'No') {
+            let children = treeGetItemChildren(elemContentItem, (selectChildren === 'Next Level'));
+            for(let child of children) {
+                if(isChecked) child.addClass('checked').addClass('selected');
+                 else child.removeClass('checked').removeClass('selected');
+            }
+        }
+    }
 
     resetSelectAllCheckBox(id);
     togglePanelToolbarActions(id);

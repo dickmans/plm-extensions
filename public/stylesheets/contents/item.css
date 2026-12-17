@@ -119,7 +119,7 @@
 .panel-content.xxs .field > .field-label { padding : 2px  4px; }
 .panel-content.xs  .field > .field-label { padding : 3px  6px; }
 .panel-content.s   .field > .field-label { padding : 4px 10px; }
-.panel-content.m   .field > .field-label { padding : 4px 14px; }
+.panel-content.m   .field > .field-label { padding : 7px 14px; }
 .panel-content.l   .field > .field-label { padding : 6px 16px; }
 .panel-content.xl  .field > .field-label { padding : 6px 16px; }
 .panel-content.xxl .field > .field-label { padding : 8px 18px; }
@@ -859,6 +859,101 @@ td.field-editable > .picklist-controls > .picklist-input {
 .grid { width : unset; }
 .grid tr.selected > td.valueBcontent-item-check-box { background : var(--color-selected-image); }
 .grid th.required { color : var(--color-red-600); }
+
+/* Grid layouts 'rotated' and 'single': presentation of the same table rows and cells */
+table.grid.grid-no-headers:not(.rotated) > thead { display : none; }
+.grid-single-nav { display : none; }
+
+/* Rotated: one column per record. Each record (and the header row of field names) is a column container
+   aligned to shared field rows using subgrid. The first field, with the row checkbox if present, is the fixed header cell */
+table.grid.rotated {
+    display               : grid;
+    grid-auto-flow        : column;
+    grid-template-rows    : repeat(var(--grid-rows, 1), auto);
+    grid-template-columns : max-content;
+    grid-auto-columns     : minmax(160px, 1fr);
+    width                 : 100%;
+}
+table.grid.rotated > thead,
+table.grid.rotated > tbody { display : contents; }
+table.grid.rotated > tbody > tr.table-group { display : none; }
+table.grid.rotated > thead > tr,
+table.grid.rotated > tbody > tr.content-item {
+    display               : grid;
+    grid-row              : 1 / span var(--grid-rows, 1);
+    grid-template-columns : 100%;
+    grid-template-rows    : subgrid;
+}
+table.grid.rotated > thead > tr {
+    left     : 0px;
+    position : sticky;
+    z-index  : 6;
+}
+table.grid.rotated > thead > tr > th { text-align : left; }
+
+/* Header cell: key field and checkbox share the first row, key field stays fixed at the top */
+table.grid.rotated > thead > tr > th.grid-key,
+table.grid.rotated > tbody > tr > td.grid-key,
+table.grid.rotated > thead > tr > th.content-item-check-box,
+table.grid.rotated > tbody > tr > td.content-item-check-box {
+    grid-column : 1;
+    grid-row    : 1;
+    position    : sticky;
+    top         : 0px;
+}
+table.grid.rotated > tbody > tr > td.grid-key { z-index : 5; }
+table.grid.rotated > thead > tr > th.grid-key { z-index : 7; }
+table.grid.rotated > tbody > tr > td.content-item-check-box,
+table.grid.rotated > thead > tr > th.content-item-check-box {
+    align-self   : stretch;
+    justify-self : start;
+    width        : 34px;
+    z-index      : 8;
+}
+.multi-select table.grid.rotated td.grid-key,
+.multi-select table.grid.rotated th.grid-key { padding-left : 50px; }
+
+/* Single: one record at a time as form */
+.grid-layout-single .grid-single-nav {
+    align-items : center;
+    display     : flex;
+    flex-wrap   : wrap;
+    gap         : 6px;
+    padding     : 8px 0px;
+}
+.grid-single-nav .grid-nav-select { flex : 1 1 160px; min-width : 0px; }
+.grid-single-nav .grid-nav-count  { opacity : 0.7; white-space : nowrap; }
+.grid-single-nav .button.disabled { opacity : 0.35; pointer-events : none; }
+.grid-single-nav .grid-nav-last::before { display : inline-block; transform : scaleX(-1); }
+
+table.grid.single,
+table.grid.single > tbody       { display : block; width : 100%; }
+table.grid.single > thead       { display : none; }
+table.grid.single > tbody > tr  { display : none; }
+table.grid.single > tbody > tr.grid-current {
+    display               : grid;
+    gap                   : 10px 16px;
+    grid-template-columns : repeat(auto-fit, minmax(220px, 1fr));
+}
+table.grid.single > tbody > tr.grid-current > td {
+    border         : none !important;
+    border-radius  : 4px;
+    display        : flex;
+    flex-direction : column;
+    gap            : 4px;
+    padding        : 6px 8px;
+}
+table.grid.single > tbody > tr.grid-current > td.hidden                 { display : none; }
+table.grid.single > tbody > tr.grid-current > td.content-item-check-box { display : none; }
+table.grid.single > tbody > tr.grid-current > td::before {
+    content        : attr(data-title);
+    font-size      : 0.85em;
+    opacity        : 0.7;
+}
+table.grid.single > tbody > tr.grid-current > td.grid-required::before { color : var(--color-red-600); content : attr(data-title) ' *'; opacity : 1; }
+table.grid.single > tbody > tr.grid-current > td > input,
+table.grid.single > tbody > tr.grid-current > td > select,
+table.grid.single > tbody > tr.grid-current > td > textarea { box-sizing : border-box; width : 100%; }
 /* .grid .content-item.selected > td { border-color : var(--color-selected-background); } */
 
 .surface-level-1 table.grid { border-bottom : 1px solid var(--color-surface-level-3); } 
