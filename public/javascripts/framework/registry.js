@@ -2189,7 +2189,7 @@ const registry = {
             tableDisplayModeSelector : {
                 title       : 'Table Display Mode Selector',
                 description : "Show a selector in the panel controls so users can switch between the table display modes. The choice is remembered per user",
-                default     : true,
+                default     : false,
                 type        : 'boolean'
             },
             mergeGridKeyColumns : {
