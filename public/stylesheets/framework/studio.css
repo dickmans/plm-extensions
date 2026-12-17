@@ -170,7 +170,8 @@ body.no-json #json  { right : calc(-1px - var(--width-json) - (2 * var(--border-
     min-width   : 100px;
     width       : 100px;
 }
-#settings #settings-search-input:hover {
+ .dark-theme #settings #settings-search-input:hover,
+.black-theme #settings #settings-search-input:hover {
     background : var(--color-surface-level-5);
 }
 #settings-description,

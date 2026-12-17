@@ -1839,13 +1839,51 @@ function getMatchingContentSurfaceLevels(parentLevel) {
 }
 
 
-// Details Panel button and functionality
+// Inserts Mode Selector in header toolbar with functionality
+function insertModeSelector(modes, insertBefore) {
+
+    modes = modes || [];
+
+    let elemSelector = $('<div></div>').attr('id', 'header-mode-selector');
+
+    for(let mode of modes) {
+
+        $('<div></div>').appendTo(elemSelector)
+            .attr('data-class', mode.class)
+            .attr('title', mode.title || mode.label)
+            .addClass('button')
+            .html(mode.label)
+            .click(function() {
+                let elemClicked = $(this);
+                elemClicked.siblings().removeClass('selected');
+                elemClicked.addClass('selected');
+                elemClicked.siblings().each(function() {
+                    let elemSibling = $(this);
+                    $('body').removeClass(elemSibling.attr('data-class'));
+                });
+                $('body').addClass(elemClicked.attr('data-class'));
+                mode.click();
+            });
+
+    }
+
+    if(insertBefore != null) elemToggle.insertBefore(insertBefore); else elemSelector.prependTo($('#header-toolbar'));
+
+    if(elemSelector.children().length > 0) {
+        elemSelector.children().first().click();
+    }
+
+}
+
+
+
+// Inserts Details Panel button in header toolbar with functionality
 function insertDetailsPanelToggle({
     label = 'Details Panel', 
     title = 'Toggle Details panel on/off',
     on    = false,
     insertBefore = null
-}) {
+} = {}) {
 
     let elemToggle = $('#toggle-details');
 
@@ -1857,11 +1895,24 @@ function insertDetailsPanelToggle({
         .attr('title', title)
         .html(label)
         .click(function() {
+            
             $(this).toggleClass('toggle-on').toggleClass('toggle-off');
-            $('body').toggleClass('no-details');
+
+            if($(this).hasClass('toggle-on')) {
+                $('body').removeClass('no-details').addClass('with-details');
+            } else {
+                $('body').addClass('no-details').removeClass('with-details');
+            }
+            
         });
 
-    if(on) elemToggle.addClass('toggle-on'); else elemToggle.addClass('toggle-off');
+    if(on) {
+        elemToggle.addClass('toggle-on'); 
+        $('body').addClass('with-details'); 
+    } else {
+        elemToggle.addClass('toggle-off');
+        $('body').addClass('no-details');
+    }
 
     if(insertBefore == null) elemToggle.insertBefore($('#header-avatar'));
 

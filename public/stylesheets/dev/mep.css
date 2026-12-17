@@ -6,17 +6,32 @@
     --width-bookmarks : 380px;
     --width-search    : 500px;   
     
-    --height-viewer   : 340px;
-    --height-status   :  48px;
+    --height-filter-bar : 28px;
+    --height-viewer     : 340px;
+    --height-status     : 24px;
 
-    --width-dashboard : 800px;
-    --width-editor    : 680px;
-    --width-details   : 380px;
+    --height-status-total : calc(var(--height-status) + (1 * var(--border-v)));
+
+    --width-dashboard  : 320px;
+    --width-assignment : 400px;
+    --width-pbom       : 680px;
+    --width-details    : 380px;
+    --width-processes  : 480px;
+
+    --width-pbom-total      : calc(var(--width-pbom)      + (2 * var(--border-h)));
+    --width-dashboard-total : calc(var(--width-dashboard) + (2 * var(--border-h)));
 
     --height-dashboard-counters   : 192px;
     --height-dashboard-comparison :  94px;
 
+    --width-bom : calc((100% - var(--width-dashboard-total) - var(--width-pbom-total) - (3 * var(--border-h))) / 2);
+
 }
+
+
+.panel-title-main { font-size : 16px; }
+
+
 
 
 
@@ -34,144 +49,431 @@
 }
 #search    { width : var(--width-search); }
 
+.screen-landing #main,
+.screen-landing #header-subtitle,
+.screen-landing #header-toolbar .button,
+.screen-landing #header-toolbar .spacer { display : none; }
+.screen-main #landing { display : none; }
+
 
 
 /*  MASTER LAYOUT */
 /* ----------------------------------------------------------------------------- */
+#dashboard,
 #mcad,
 #mcad-status,
 #ecad,
 #ecad-status,
-#dashboard,
-#editor,
+#pbom,
+#pbom-sources,
+#processes,
 #details { border-width : var(--border-v) var(--border-h); }
+#dashboard {
+    width : var(--width-dashboard);
+}
 .viewer { 
     height : var(--height-viewer);
-    right  : calc(var(--width-dashboard) + (3 * var(--border-h)));
+    left   : var(--width-dashboard-total);
+    right  : calc(var(--width-pbom-total));
 }
 #mcad,
 #mcad-status { 
-    width : calc(((100% - var(--width-dashboard) - (3 * var(--border-h))) / 2) - (1.5 * var(--border-h)));
+    left  : var(--width-dashboard-total);
+    width : var(--width-bom);
 }
-#mcad {
+#mcad, #ecad {
     top : calc(var(--height-viewer)); 
+    bottom : var(--height-status-total);
 }
-#mcad-status { 
-    height : var(--height-status);
+/* #mcad-status { 
     top    : unset;
-}
+} */
 #ecad,
 #ecad-status {
-    right : calc(var(--width-dashboard) + (3 * var(--border-h)));
-    width : calc(((100% - var(--width-dashboard) - (3 * var(--border-h))) / 2) - (1.5 * var(--border-h)));
+    right : calc(var(--width-pbom-total));
+    /* width : calc(((100% - var(--width-dashboard) - (3 * var(--border-h))) / 2) - (1.5 * var(--border-h))); */
+    width : var(--width-bom);
+    left : unset;
 }
-#ecad {
+/* #ecad {
     top : calc(var(--height-viewer)); 
+} */
+/* #ecad-status {
+    bottom : 0px;
+} */
+#mcad-status,
+#ecad-status,
+#pbom-sources {
+    display : flex;
+    gap     : 6px;
+    height  : var(--height-status);
 }
-#dashboard {
-    border-width : calc(1.5 * var(--border-v)) calc(1.5 * var(--border-h)) var(--border-v);
-    width        : var(--width-dashboard);
+/* #assignment {
+    width : var(--width-assignment);
+} */
+#pbom,
+#pbom-sources {
+    width : var(--width-pbom);
 }
-#editor {
-    width : var(--width-dashboard);
+#pbom {
+    bottom : var(--height-status-total);
+}
+#pbom-sources {
+    right : 0px;
+    left : unset;
+}
+#processes {
+    width : var(--width-processes);
 }
 
 
+/* Hide colors : status bars and status colors of the BOM rows (the colors of the dashboard remain) */
+.no-colors #mcad,
+.no-colors #ecad,
+.no-colors #pbom { bottom : 0px; }
+.no-colors #mcad-status,
+.no-colors #ecad-status,
+.no-colors #pbom-sources { bottom : calc(-1px - var(--height-status) - (2 * var(--border-v))); }
+.no-colors #mcad th.tree-color,
+.no-colors #ecad th.tree-color,
+.no-colors #pbom th.tree-color,
+.no-colors #mcad td.tree-color,
+.no-colors #ecad td.tree-color,
+.no-colors #pbom td.tree-color { display : none; }
+.no-colors .multi-select >.panel-content.xs .tree-first-col { left : 28px; }
 
-/*  DASHBOARD */
+
+
+
+
+
+.mode-assignment .viewer { 
+    bottom : 0px;
+    height : unset; 
+    width  : calc(((100% - calc(var(--width-assignment) + (2 * var(--border-h)))) / 2) - (2 * var(--border-h)));
+}
+.mode-assignment #mcad { bottom : unset; top : 101%; }
+.mode-assignment #ecad { 
+    top   : 0px; 
+    right : calc(var(--width-assignment) + (2 * var(--border-h))); 
+    width : calc((100% - calc(var(--width-assignment) + (2 * var(--border-h)))) / 2);
+}
+
+.with-filter-bar #main { top : 96px; }
+
+
+
+.mode-editor #mcad,
+.mode-editor #ecad { bottom : var(--height-status); }
+.mode-editor #mcad-status,
+.mode-editor #ecad-status { bottom : 0px; }
+
+
+.no-dashboard { 
+    --width-dashboard-total : 0px; 
+    --width-bom : calc((100% - var(--width-pbom-total) - (3 * var(--border-h))) / 2);
+}
+.no-dashboard #dashboard { left : calc(-1px - var(--width-dashboard) - (3 * var(--border-h))); }
+
+.no-processes #processes { right : calc(-1px - var(--width-processes) - (2 * var(--border-h))); }
+
+
+
+/*  LAYOUT SELECTION */
 /* ----------------------------------------------------------------------------- */
-#dashboard > div  {
-    transition : all ease 0.2s;
+.layout-off .viewer { display : none; }
+.layout-off #mcad,
+.layout-off #ecad { top : 0px; }
+
+.layout-float .viewer {   
+    box-shadow : var(--box-shadow);
+    border     : 1px solid var(--color-surface-level-5);
+    width      : 220px;
+    height     : 140px;
+    z-index    : 7; 
+    top        : unset;
+    right      : unset;
+    bottom     : 100px;
+    left       : 300px;
 }
-#dashboard-counters {
-    height : var(--height-dashboard-counters);
+.layout-float #mcad,
+.layout-float #ecad { top : 0px; }
+.layout-float #guiviewer3d-toolbar { display : none;}
+
+
+
+/*  DASHBOARD FILTER BAR */
+/* ----------------------------------------------------------------------------- */
+#dashboard-filter-bar {
+    background  : var(--color-yellow-500);
+    color       : white;
+    display     : flex;
+    gap         : 32px;
+    height      : var(--height-filter-bar);
+    line-height : var(--height-filter-bar);
+    padding     : 0px 24px;
+    justify-content : center;
+    position : absolute;
+    left : 0px;
+    right : 0px;
+    top : 68px;
 }
-#dashboard.counters-all {
-    --height-dashboard-counters : 322px;
+#dashboard-filter-types {
+    display : flex;
+    gap : 6px;
+    padding-top : 4px;
+}
+#dashboard-filter-types > div {
+    border : 1px solid white;
+    cursor : pointer;
+    line-height : calc(var(--height-filter-bar) - 12px);
+    height : calc(var(--height-filter-bar) - 10px);
+    padding : 0px 16px;
+    border-radius : 12px;
+}
+#dashboard-filter-actions {
+    /* margin-left : 40px; */
+    display : flex;
+    gap : 10px;
+    font-weight : bold;
+}
+#dashboard-filter-actions > div {
+    cursor : pointer;
+}
+#dashboard-filter-actions > div:hover {
+    text-decoration : underline;
+}
+
+
+/*  DASHBOARD PANEL */
+/* ----------------------------------------------------------------------------- */
+#dashboard {
+    overflow-y : auto;
+}
+#dashboard .panel-content {
+    position : unset;
+}
+#dashboard-counters-message {
+    font-size   : 12px; 
+    line-height : 16px;
+    opacity     : 0.8;
+    padding     : 14px 14px;
 }
 #dashboard-counters-content { 
-    grid-template-columns : 1fr 1fr 1fr 1fr 1fr 1fr; 
-    display : grid;
-    gap     : 6px;
-}
-.dashboard-counter {
-    border-radius  : 6px;
-    cursor         : pointer;
     display        : flex;
     flex-direction : column;
-    gap            : 4px;
-    height         : 44px;
-    padding        : 8px 16px;
-    text-align     : center;
-    flex           : 1;
+    gap            : 1px;
 }
-.dashboard-counter-numbers {
+.dashboard-counter {
+    background  : var(--color-surface-level-1);
+    border      : 1px solid var(--color-surface-level-1);
+    cursor      : pointer;
     display     : flex;
-    font-size   : 14px;
-    font-weight : 700;
+    flex        : 1;
+    line-height : 16px;
     gap         : 4px;
-    line-height : 18px;
-    justify-content : center;
+    padding     : 4px 12px 4px 8px;
+    text-align  : left;
+    max-height  : 16px;
+    min-height  : 16px;
+    height      : 16px;
 }
-.dashboard-counter-bar {
-    background : var(--color-surface-level-3);
-    max-height : 2px;
-    min-height : 2px;
-    height     : 2px;
+.dashboard-counter:hover {
+    border-color : var(--color-blue-500);
 }
-.dashboard-counter-bar.match { background : var(--color-status-green); }
-.dashboard-counter-bar.diff  { background : var(--color-status-red  ); }
+.dashboard-counter-icon {
+    font-size   : 14px;
+    line-height : 16px;
+}
 .dashboard-counter-name {
-    font-size     : 10px;
-    line-height   : 14px;
+    flex          : 1;
+    font-size     : 12px;
     padding       : 0px 2px;
     overflow      : hidden;
     text-overflow : ellipsis;
     white-space   :  nowrap;
 }
-#dashboard-comparison {
-    height   : var(--height-dashboard-comparison);
-    position : absolute;
-    top      : calc(var(--height-dashboard-counters) + (1.5 * var(--border-h)));
-    right    : 0px;
-    left     : 0px;
+.dashboard-counter-numbers {
+    display     : flex;
+    font-size   : 12px;
+    font-weight : 700;
+    gap         : 4px;
+    justify-content : center;
 }
-#dashboard-comparison.extended {
-    height : unset;
-    bottom : 0px;
+.counter-m, .counter-e, .counter-p {
+    text-align : right;
+    max-width  : 30px;
+    min-width  : 30px;
+    width      : 30px;
 }
-#dashboard-processes { 
-    top        : calc(var(--height-dashboard-counters) + var(--height-dashboard-comparison) + (3 * var(--border-h)));
+.dashboard-counter-bar-1,
+.dashboard-counter-bar-2 {
+    background  : var(--color-surface-level-3);
+    margin-left : 6px;
+    max-width   : 2px;
+    min-width   : 2px;
+    width       : 2px;
 }
-#dashboard-processes.invisible {
-    top : calc(100% + 120px);
+.matches-me  .dashboard-counter-bar-1,
+.matches-ep  .dashboard-counter-bar-2 { background : var(--color-status-green); }
+.mismatch-me .dashboard-counter-bar-1,
+.mismatch-ep .dashboard-counter-bar-2 { background : var(--color-status-red); }
+
+#dashboard-overall,
+#dashboard-types {
+    margin-top : 28px;
 }
-.dashboard-processes-maximized #dashboard-counters,
-.dashboard-processes-maximized #dashboard-comparison { display : none; }
-.dashboard-processes-maximized #dashboard-processes  { top : 0px; }
+#dashboard-overall .panel-content,
+#dashboard-types   .panel-content {
+    display    : flex;
+    gap        : 1px;
+    margin-top : 8px;
+    flex-direction: column;
+}
+.comparison-bar {
+    background  : white;
+    cursor      : pointer;
+    display     : flex;
+    font-size   : 12px;
+    line-height : 18px;
+    padding     : 2px 8px;
+    justify-content: space-between;
+}
+.comparison-bar:hover,
+.comparison-type:hover { 
+    color : var(--color-blue-500); 
+}
+.comparison-bar .value { 
+    font-weight : 800; 
+}
+.comparison-type {
+    background  : white;
+    cursor      : pointer;
+    display     : flex;
+    font-size   : 12px;
+    gap         : 4px;
+    line-height : 22px;
+    padding     : 0px 0px 0px 10px
+}
+.comparison-type-name {
+    flex          : 1;
+    overflow      : hidden;
+    text-overflow : ellipsis;
+    white-space   : nowrap;
+}
+.comparison-type-value {
+    font-size  : 10px;
+    padding    : 0px 4px;
+    text-align : center;
+    max-width  : 20px;
+    min-width  : 20px;
+    width      : 20px;
+    
+}
+
+
+/*  MECHANICAL BOM */
+/* ----------------------------------------------------------------------------- */
+.tree-color {
+    max-width : 4px;
+    min-width : 4px;
+    width     : 4px;
+}
+.tree-column-artikelklassifizierung {
+    max-width     : 60px;
+    min-width     : 60px;
+    width         : 60px;
+    overflow      : hidden;
+    text-overflow : ellipsis;
+    white-space   : nowrap;
+}
+td.content-column-number {
+    background : var(--color-surface-level-3) !important;
+    font-weight : normal !important;
+    min-width: 60px !important;
+    max-width: unset;
+}
+
+
+/*  ELECTRICAL BOM */
+/* ----------------------------------------------------------------------------- */
+
+
+
+/*  STATUS BARS */
+/* ----------------------------------------------------------------------------- */
+.status-bar {
+    border-bottom : 4px solid var(--color-surface-level-1);
+    display       : flex;
+    flex          : 1;
+    font-size     : 12px;
+    gap           : 10px;
+    height        : 18px;
+    line-height   : 18px;
+    padding       : 4px 12px;
+    justify-content : space-between;
+}
+.status-bar .value {
+    font-weight : 800;
+    text-align  : right;
+}
+.status-bar.loaded.missing  { border-bottom-color : var(--color-status-red);    }
+.status-bar.loaded.quantity { border-bottom-color : var(--color-status-yellow); }
+.status-bar.loaded.revision { border-bottom-color : var(--color-status-yellow); }
+.status-bar.loaded.matching { border-bottom-color : var(--color-status-green);  }
+#mcad .content-item.sbar-matching > td.tree-color,
+#ecad .content-item.sbar-matching > td.tree-color { background : var(--color-status-green); }
+#mcad .content-item.sbar-quantity > td.tree-color,
+#ecad .content-item.sbar-quantity > td.tree-color { background : var(--color-status-yellow); }
+#mcad .content-item.sbar-revision > td.tree-color,
+#ecad .content-item.sbar-revision > td.tree-color { background : var(--color-status-yellow); }
+#mcad .content-item.sbar-missing  > td.tree-color,
+#ecad .content-item.sbar-missing  > td.tree-color { background : var(--color-status-red); }
 
 
 
 
+/*  PRODUCTION BOM */
+/* ----------------------------------------------------------------------------- */
+.pbom-empty {
+    position       : absolute;
+    inset          : 0;
+    display        : flex;
+    margin         : auto;
+    flex-direction : column;
+    align-items    : center;
+    justify-content: center;
+    gap            : 24px;
+    text-align     : center;
+    padding-bottom : 10%;
+    max-width      : 50%;
+    width          : 50%;
+}
+.pbom-empty-message { font-size : 14px; }
+
+.pbom-end-item { color : red; }
 
 
 
 
+/*  PROCESSES */
+/* ----------------------------------------------------------------------------- */
+#processes {
+    z-index : 5;
+}
 
 
 
 
 /* #ecad-bom { width : var(--width-ecad); right : calc(var(--width-details) + (1 * var(--border-h))); top : 0px; } */
-#ecad-files    { width : var(--width-ecad); right : calc(var(--width-details) + (1 * var(--border-h))); bottom : 0px; top : unset; }
+/* #ecad-files    { width : var(--width-ecad); right : calc(var(--width-details) + (1 * var(--border-h))); bottom : 0px; top : unset; } */
 /* .viewer {
     top    : 0px;
     right  : calc(var(--width-ecad) + var(--width-details) + (3 * var(--border-h)));
     bottom : 60%;
     left   : calc(var(--width-mcad) + (2 * var(--border-h)));
 } */
-#alignment {
-    top : 40%;
-}
+
 /* .viewer, */
 #alignment {
     right  : calc(var(--width-ecad) + var(--width-details) + (3 * var(--border-h)));
@@ -183,19 +485,19 @@
 
 
 /* #ecad-bom   { bottom : var(--height-ecad-files); } */
-#ecad-files { height : var(--height-ecad-files); }
+/* #ecad-files { height : var(--height-ecad-files); } */
 
 
 
 
 
-#ecad-files {
+/* #ecad-files {
     display : none;
     left   : calc(860px + (0 * var(--border-h)));
     top : 0px;
     height : calc(var(--height-viewer) -  (1 * var(--border-h)));
     width : calc(var(--width-ecad) - 860px + var(--width-mcad) + (1 * var(--border-h)));
-}
+} */
 
 
 
@@ -302,10 +604,7 @@
 }
 .no-bom.no-details #bom { left : calc(-1px - var(--width-bom) - (2 * var(--border-h))); } */
 
-.screen-landing #main,
-.screen-landing #header-subtitle,
-.screen-landing #header-toolbar .button { display : none; }
-.screen-main #landing { display : none; }
+
 
 /* .panel-actions .with-toggle::after { line-height : 36px; } */
 .panel-actions {
@@ -314,23 +613,13 @@
 
 
 
-/*  DASHBOARD */
-/* ----------------------------------------------------------------------------- */
 
 
 
 
-.report-bars {
-    display : flex;
-    gap : 6px;
-}
-.report-bar {
-    display : flex;
-    border-bottom : 4px solid green;
-    flex : 1;
-    justify-content: space-between;
-}
-.report-bar .value { font-weight : 800; }
+
+
+
 
 
 .comparison { display : flex; gap : 16px; background : var(--color-surface-level-2);
@@ -360,11 +649,14 @@
 
 
 .report-bar.missing  { border-bottom-color : var(--color-status-red); }
-.report-bar.missingM { border-bottom-color : var(--color-status-red); }
+.report-bar.uniqueM  { border-bottom-color : var(--color-status-red); }
 .report-bar.quantity { border-bottom-color : var(--color-status-yellow); }
 .report-bar.revision { border-bottom-color : var(--color-status-yellow); }
 .report-bar.matching { border-bottom-color : var(--color-status-green); }
-.report-bar.missingE { border-bottom-color : var(--color-status-red); }
+.report-bar.uniqueE  { border-bottom-color : var(--color-status-red); }
+
+/* Bars are gray until the comparison has been determined */
+
 
 
 
@@ -559,7 +851,6 @@ th.field-id-SOURCE span::before {
 th.sync-column {
     padding : 12px;
     border-bottom : 4px solid var(--color-surface-level-1);
-
 }
 .sync-column {
     border-left : 10px solid var(--color-surface-level-1);
@@ -609,3 +900,79 @@ th.sync-column {
 #ecad-bom .content-item.status-match   > td.ecad-sync-status-column { background : var(--color-status-green   ) !important; }
 #ecad-bom .table-group  > td { background : var(--color-surface-level-3) !important; }
 #ecad-bom .content-item > td { background : var(--color-surface-level-1) !important; }
+
+
+/*  ASSIGNMENT */
+/* ----------------------------------------------------------------------------- */
+#assignment:not(.hidden) {
+    display        : flex;
+    flex-direction : column;
+    gap            : 12px;
+}
+#assignment-overall { flex : none; }
+#assignment-types,
+#assignment-locations {
+    flex           : 1;
+    min-height     : 0;
+    display        : flex;
+    flex-direction : column;
+}
+#assignment-types .panel-content,
+#assignment-locations .panel-content { flex : 1; overflow-y : auto; }
+.assignment-chart-rows { 
+    display        : flex;
+    flex-direction : column;
+    gap            : 4px;
+}
+.assignment-chart-rows .comparison-label { 
+    max-width : 120px; 
+    min-width : 120px; 
+    width     : 120px; 
+    cursor    : pointer;
+}
+.assignment-chart-rows .comparison-label.selected { font-weight : 800; }
+
+.report-bar.linked   { border-bottom-color : var(--color-status-green); }
+.report-bar.unlinked { border-bottom-color : var(--color-status-yellow); }
+.report-bar.invalid  { border-bottom-color : var(--color-status-red); }
+#assignment .report-bar .label { font-size : 8px; }
+
+/* Status columns of the EBOM, only displayed in assignment mode */
+th.assign-column,
+td.assign-column { display : none; }
+.mode-assignment th.assign-column,
+.mode-assignment td.assign-column { display : table-cell; }
+td.assign-state,
+td.assign-listed { text-align : center; }
+td.assign-parent { white-space : nowrap; }
+td.assign-column .icon.linked  { color : var(--color-status-green); }
+td.assign-column .icon.invalid { color : var(--color-status-red); }
+
+/* Message displayed in the viewer while assigning */
+#assignment-message {
+    position       : absolute;
+    left           : 50%;
+    bottom         : 40px;
+    transform      : translateX(-50%);
+    z-index        : 20;
+    padding        : 8px 16px;
+    max-width      : 80%;
+    text-align     : center;
+    pointer-events : none;
+    border-radius  : 4px;
+    background     : var(--color-surface-level-3);
+    border         : 1px solid var(--color-status-yellow);
+}
+
+
+/*  PBOM SOURCE COLUMN */
+/* ----------------------------------------------------------------------------- */
+/* Icon indicating the source of the item, rows have class source-mechanical, source-electrical or source-production */
+th.pbom-source,
+td.pbom-source { 
+    width      : 32px;
+    min-width  : 32px;
+    max-width  : 32px;
+    text-align : center;
+}
+td.pbom-source .icon { margin : auto; }

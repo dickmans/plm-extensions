@@ -1,58 +1,45 @@
+/* Digital Product Passports */
 :root {
 
-    --border-h : 42px;
-    --border-v : 26px;
+    --dpp-border-vertical   : 20px;
+    --dpp-border-horizontal : 30px;
 
-    --height-files : 178px;
-    
-    --width-details : 1280px;
-    --width-files   : 420px;
+    --dpp-width-details : 34%;
+    --dpp-height-files  : 200px;
+
+}
+body.dpp-phone {
+
+    --dpp-border-vertical   : 8px;
+    --dpp-border-horizontal : 8px;
 
 }
 
-
-.light-theme #header-logo {
-    background-image : url(https://www.iamt-gruppe.de/fileadmin/iamt/Bilder/04-Logos-und-Grafiken/IAMT-Test-Systems_Logo_800x390.png);
-    background-size: 90px;
-    cursor: pointer;
-    height: 38px;
-    margin: 14px 0px 22px 18px;
-    max-width: 73px;
-    min-width: 90px;
-    width: 64px;
+#dpp-list,
+#dpp-item {
+    border-width : var(--dpp-border-vertical) var(--dpp-border-horizontal);
+}
+#dpp-item .item-content > div {
+    border-width : var(--dpp-border-vertical) var(--dpp-border-horizontal);
 }
 
 
-/* MASTER LAYOUT */
-/* ----------------------------------------------------------------------------- */
-#main > #details,
-#main > .viewer,
-#main > #files {
-    border-width : var(--border-v) var(--border-h);
-}
-#details {
-    width : var(--width-details);
-}
-.viewer {
+/* ----- Desktop and tablet : details on the left, viewer top right, files at the bottom ----- */
+body:not(.dpp-phone) #dpp-item > .item-content > #dpp-details {
     top    : 0px;
-    /* right            : calc(var(--width-files) + (1 * var(--border-h))); */
+    left   : 0px;
+    bottom : 0px;
+    width  : var(--dpp-width-details);
+}
+body:not(.dpp-phone) #dpp-item > .item-content > #dpp-viewer {
+    top    : 0px;
     right  : 0px;
-    bottom : calc(var(--height-files) + (1 * var(--border-h)));
-    left   : calc(var(--width-details) + (1 * var(--border-h)));
+    left   : var(--dpp-width-details);
+    bottom : var(--dpp-height-files);
 }
-#files {
-    height   : var(--height-files);
-    position : absolute;
-    right    : 0px;
-    bottom   : 0px;
-    left     : calc(var(--width-details) + (1 * var(--border-h)));
+body:not(.dpp-phone) #dpp-item > .item-content > #dpp-files {
+    right  : 0px;
+    bottom : 0px;
+    left   : var(--dpp-width-details);
+    height : var(--dpp-height-files);
 }
-
-
-
-.section-fields {
-    display : grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 10px;
-}
-.section-fields .field-label { padding-right : 0px; }

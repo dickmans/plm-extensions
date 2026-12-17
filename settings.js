@@ -997,10 +997,11 @@ exports.applications = {
                     toggles        : true,
                 },
                 insertItemSummary    : { // Details panel display of matrix column element
-                    bookmark     : true,
-                    hideSubtitle : true,
-                    openInPLM    : true,
-                    reload       : true,    
+                    bookmark         : true,
+                    hideSubtitle     : true,
+                    openInPLM        : true,
+                    reload           : true,    
+                    saveTabSelection : true,    
                 },
                 insertGridRowDetails : { // Details panel display of matrix cell element ( = grid row)
                     headerLabel : 'descriptor',
@@ -1083,10 +1084,11 @@ exports.applications = {
                     toggles        : true,
                 },
                 insertItemSummary    : { // Details panel display of matrix column element
-                    bookmark     : true,
-                    hideSubtitle : true,
-                    openInPLM    : true,
-                    reload       : true,    
+                    bookmark         : true,
+                    hideSubtitle     : true,
+                    openInPLM        : true,
+                    reload           : true,    
+                    saveTabSelection : true,  
                 },
                 insertGridRowDetails : { // Details panel display of matrix cell element ( = grid row)
                     headerLabel : 'descriptor',
@@ -1171,9 +1173,9 @@ exports.applications = {
                 insertItemSummary    : { // Details panel display of matrix column element
                     bookmark         : true,
                     hideSubtitle     : true,
-                    maximizeMinimize : true,
                     openInPLM        : true,
                     reload           : true,    
+                    saveTabSelection : true,  
                 },
                 insertGridRowDetails : { // Details panel display of matrix cell element ( = grid row)
                     headerLabel : 'descriptor',
@@ -1339,151 +1341,179 @@ exports.applications = {
     },
 
     mep : {
-        appAlignment : {
-            labels : {
-                appTitle            : 'M/E Alignment',
-                btnSyncMCAD         : 'Sync',
-                btnSyncECAD         : 'Sync',
-                syncMCAD            : 'Synchronize Mechanical BOM',
-                tooltipAlignMissing : 'There is no ECAD item assigned',
-                tooltipAlignDiffer  : 'This instanced is mapped to an ECAD item, but properties are different',
-                tooltipAlignMAtch   : 'This instance is mapped to a matching ECAD item',
-                tooltipECADOnly     : 'This item exists in ECAD only',
-                tooltipMissing      : 'Does not exist in mapping table',
-                tooltipMatchingTag  : 'Entry with matching tag has been found',
-                tooltipMatchDiff    : 'Entry with matching tag and location has been found, but properties differ',
-                tooltipMatch        : 'Exact match is available'
-            },            
-            panels : {
-                landingViews : {
-                    headerLabel       : 'Workspace Equipments',
-                    openSelectedInPLM : true
-                },
-                landingSearch : {
-                    headerLabel       : 'Search for Equipment',
-                    openSelectedInPLM : true
-                },
-                bomMCAD : { // Configure Mechanical BOM display based on insertBOM
-                    headerLabel       : 'Mechanical BOM',
-                    bomViewName       : 'M/E Alignment',
-                    contentSize       : 'xs',
-                    fieldsIn          : [ 'Descriptor', 'Rev', 'Qty'],
-                    search            : true,
-                    openSelectedInPLM : true,
-                    hideDescriptorRev : true,
-                    path              : true,
-                    counters          : true,
-                    collapseContents  : true,
-                    toggles           : true,
-                    hideTreeColumns   : true
-                },
-                alignmentGrids : {
-                    contentSizes      : ['xs', 's', 'm', 'xxs'],
-                    textNoData        : 'No items found. Use the button Snyc in Mechanical BOM panel to update this table.',
-                    autoSave          : true,
-                    collapseContents  : false,
-                    counters          : false,
-                    editable          : true,
-                    hideHeader        : true,
-                    multiSelect       : true,
-                    reload            : true,
-                    search            : false,
-                    filterEmpty       : false,
-                    filterBySelection : true,
-                    toggles           : true,
-                    hideButtonCreate  : true,
-                    hideButtonClone   : true,
-                    openInPLM         : true
-                },       
-                bomECAD : {
-                    headerLabel   : 'Electrical BOM',
-                    singleToolbar : 'actions',
-                    contentSize   : 'xs',
-                    fieldsIn      : [ 'Tag', 'Number', 'Title', 'Manufacturer', 'MPN', 'Ref Des', 'Class', 'Part Number' ],
-                    groupBy       : 'LOCATION',
-                    search        : true,
-                    reload        : true,
-                    openInPLM     : true,
-                    dragable      : true
-                },                
-                itemDetails : {
-                    layout         : 'narrow',
-                    expandSections : [ 'Basic', 'Equipment Configuration' ],
-                    singleToolbar  : 'actions',
-                    contentSize    : 'xs',
-                    openInPLM      : true,
-                    toggles        : true,
-                    narrowPanel    : true
-                }, 
+        labels : {
+            appTitle                   : 'M/E/P Editor',
+            btnSyncMCAD                : 'Sync',
+            btnSyncECAD                : 'Sync',
+            syncMCAD                   : 'Synchronize Mechanical BOM',
+            tooltipAlignMissing        : 'There is no ECAD item assigned',
+            tooltipAlignDiffer         : 'This instanced is mapped to an ECAD item, but properties are different',
+            tooltipAlignMAtch          : 'This instance is mapped to a matching ECAD item',
+            tooltipECADOnly            : 'This item exists in ECAD only',
+            tooltipMissing             : 'Does not exist in mapping table',
+            tooltipMatchingTag         : 'Entry with matching tag has been found',
+            tooltipMatchDiff           : 'Entry with matching tag and location has been found, but properties differ',
+            tooltipMatch               : 'Exact match is available',
+            messageNoProductionBOM     : 'The Production BOM has not been created yet. Click the button below to generate the initial Production BOM from the Mechanical BOM. This process will also generate template BOM nodes defined in settings.',
+            buttonGeneratePBOM         : 'Generate Initial Production BOM',
+            dashboardTitleCounters          : 'M/E Part Types Counters',
+            dashboardTitleOverall : 'Comparison M/E Overall',
+            dashboardTitleTypes   : 'Comparison M/E by Part Type',
+
+        }, 
+        workspaces : {
+            context : {
+                workspaceId : null, // uses common.workspaceIds.equipments per default
+                fieldIds : {
+                    mcad : 'MECHANICAL_BOM',  // Field in context workspace referencing the Mechanical BOM
+                    ecad : 'ELECTRICAL_BOM',  // Field in context workspace referencing the Electrical BOM
+                    pbom : 'PRODUCTION_BOM',  // Field in context workspace referencing the Production BOM
+                }            
             },
-            viewerFeatures : {
-                views      : true,
-                selectFile : false
-            }            
+            items : {
+                fieldIds : {
+                    type : 'TYPE'
+                }
+            },
+            processes : {
+                workspaceId : 274, 
+            } 
+        },     
+        types : {
+            common : [
+                { label : 'Motors'          , value : 'Motors'           },
+                { label : 'Sensors'         , value : 'Sensors'          },
+                { label : 'Control Elements', value : 'Control Elements' },
+            ],
+            mcad : [],
+            ecad : [
+                { label : 'Cables', value : 'Cables' }
+            ]
         },
-        appEditor    : {
-            labels : {
-                appTitle : 'Process BOM Editor',
+        pBOMTemplate : [
+            { number : 500, data : {
+                    'TITLE' : 'Cables',
+                    'TYPE'  : 'Cables'
+                }
+            },{ 
+                number : 900, data : {
+                    'TITLE' : 'Accessories',
+                    'TYPE'  : 'Accessories'
+                }
+            }
+        ],
+        panels : { 
+            landingBookmarks : {
+                headerLabel       : 'Favorites',
+                contentSize       : 'xs',
+                layout            : 'list',
+                workspacesIn      : [ 'Equipments' ],
+                openSelectedInPLM : true
             },
-            panels : {
-                landingViews : {
-                    headerLabel       : 'Workspace Equipments',
-                    openSelectedInPLM : true
-                },
-                landingSearch : {
-                    headerLabel       : 'Search for Equipment',
-                    openSelectedInPLM : true
-                },                
-                insertMEBOM : {
-                    headerLabel       : 'M/E BOM',
-                    bomViewName       : 'MBOM Transition',
-                    fieldsIn          : [ 'Process Code', 'Quantity', 'Make or Buy' ],
-                    singleToolbar     : 'controls',                    
-                    contentSize       : 'xs',
-                    openSelectedInPLM : true,
-                    search            : true,
-                    toggles           : true,
-                    hideTreeHeader    : true,
-                    collapseContents  : true,
-                    path              : true,
-                    counters          : true,
-                },
-                insertPBOM : {
-                    headerLabel       : 'Process BOM',
-                    bomViewName       : 'MBOM Transition',
-                    fieldsIn          : [ 'Process Code', 'Quantity', 'Make or Buy' ],
-                    singleToolbar     : 'controls',
-                    contentSize       : 'xs',
-                    openSelectedInPLM : true,
-                    search            : true,
-                    toggles           : true,
-                    hideTreeHeader    : true,
-                    collapseContents  : true,
-                    path              : true,
-                    counters          : true,                  
-                },
-                itemDetails : {
-                    layout         : 'narrow',
-                    expandSections : [ 'Basic', 'Equipment Configuration' ],
-                    singleToolbar  : 'actions',
-                    contentSize    : 'xs',
-                    openInPLM      : true,
-                    toggles        : true,
-                    narrowPanel    : true
-                },                 
+            landingViews : {
+                headerLabel       : 'Workspace Equipments',
+                openSelectedInPLM : true
             },
-            viewerFeatures : {
-                views      : true,
-                selectFile : false
-            }            
+            landingSearch : {
+                headerLabel       : 'Search for Equipment',
+                openSelectedInPLM : true
+            },
+            bomMCAD : { // Configure Mechanical BOM display based on insertBOM
+                headerLabel       : 'Mechanical BOM',
+                bomViewName       : 'MEP Editor',
+                contentSize       : 'xs',
+                fieldsIn          : [ 'Descriptor', 'Type', 'Rev', 'Qty'],
+                search            : true,
+                openSelectedInPLM : true,
+                collapseContents  : true,
+                hideDescriptorRev : true,
+                collapseContents  : true,
+                toggles           : true,
+                hideTreeColumns   : true,
+                treePath          : true,
+            },
+            // alignmentGrids : {
+            //     contentSizes      : ['xs', 's', 'm', 'xxs'],
+            //     textNoData        : 'No items found. Use the button Snyc in Mechanical BOM panel to update this table.',
+            //     autoSave          : true,
+            //     collapseContents  : false,
+            //     counters          : false,
+            //     editable          : true,
+            //     hideHeader        : true,
+            //     multiSelect       : true,
+            //     reload            : true,
+            //     search            : false,
+            //     filterEmpty       : false,
+            //     filterBySelection : true,
+            //     toggles           : true,
+            //     hideButtonCreate  : true,
+            //     hideButtonClone   : true,
+            //     openInPLM         : true
+            // },       
+            bomECAD : {
+                headerLabel     : 'Electrical BOM',
+                bomViewName     : 'MEP Editor',
+                bomViewSelector : false,
+                fieldsIn        : [ 'Location', 'Number', 'Title', 'Type', 'Rev', 'Qty', 'BMK' ],
+                contentSize     : 'xs',
+                groupBy         : 'LOCATION',
+                expandRefDes    : 'BMK',
+                search          : true,
+                dragable        : true,
+                compareRefDesAgainst : 'Qty'
+            },   
+            bomEditor : {
+                headerLabel  : 'Production BOM',
+                bomViewName  : 'PBOM Editor',
+                expandRefDes : 'BOM BMK',
+                contentSize   : 'xs',
+                reload        : true,
+                dropable      : true,
+                openInPLM     : true,
+                editable      : true,
+                editStructure : true,
+                toggles       : true,
+                search        : true,
+                compareRefDesAgainst : 'Quantity'
+            },
+            filesECAD : {
+                contentSize      : 'xxs',
+                collapseContents : true,
+                editable         : true,
+                reload           : true,
+                openInPLM        : true,
+                search           : true
+            },    
+            processes : { // Inserts related processes using insertResults
+                headerLabel    : 'Related Processes',
+                contentSize    : 'xs',
+                fieldsIn       : [ 'TITLE', 'WF_CURRENT_STATE', 'ASSIGNEE', 'HIGH_PRIORITY', 'RESPONSIBLE_USER' ],
+                expandContents : 'managed-items',
+                expandSettings : {
+                    hideHeader : true
+                },
+                maximizeMinimize  : true,
+                openSelectedInPLM : true,
+                search            : true,
+                charts            : true,
+                filtering         : true,
+                grouping          : true,
+                sorting           : true
+            },
+            itemDetails : {
+                layout         : 'narrow',
+                expandSections : [ 'Basic', 'Equipment Configuration' ],
+                singleToolbar  : 'actions',
+                contentSize    : 'xs',
+                openInPLM      : true,
+                toggles        : true,
+                narrowPanel    : true
+            }, 
         },
-        wsContext : {
-            workspaceId : null, // uses common.workspaceIds.equipments per default
-            fieldIds : {
-                mcad : 'MECHANICAL_BOM',  // Field in context workspace referencing the Mechanical BOM
-                ecad : 'ELECTRICAL_BOM',  // Field in context workspace referencing the Electrical BOM
-                pbom : 'PROCESS_BOM'      // Field in context workspace referencing the Process BOM
-            }            
+        viewerFeatures : {
+            views      : true,
+            selectFile : false,
+            views : false
         },
         exportFileName : 'Mechatronic Components',
         mappingTables : {
@@ -1569,9 +1599,7 @@ exports.applications = {
                 partNumber   : 'PART_NUMBER',
                 linkMapping  : 'LINK_MAPPING'
             }
-            // fieldsIn : ['Title', 'Location', 'Tag', 'Vendor', 'MPN', 'Category']
-        },       
-
+        }
     },
 
     mrp : {
@@ -2838,16 +2866,11 @@ exports.menu = [
             title    : 'Product Data Explorer',
             subtitle : 'Track design maturity using defined KPIs',
             url      : '/explorer'
-        },{ // M/E Alignment
-            icon     : 'icon-cable',
-            title    : 'M/E Alignment',
-            subtitle : 'Align mechatronic Bill of Materials',
-            url      : '/mealign'
-        },{ // M/E & Process BOM
-            icon     : 'icon-cable',
-            title    : 'M/E & Proces BOM Editor',
-            subtitle : 'Create Process BOM from Mechatronic BOM',
-            url      : '/mepbom'
+        // },{ // M/E/P BOM Editor
+        //     icon     : 'icon-cpu',
+        //     title    : 'M/E/P Editor',
+        //     subtitle : 'Define mechatronic Bill of Materials',
+        //     url      : '/mep'
         // },{ // Procurement & Production Management
         //     icon     : 'icon-raw-material',
         //     title    : 'Material Requirements Planning',
@@ -2956,19 +2979,16 @@ exports.server = {
         
         // End User Applications
         abom           : true,  // Asset BOM Editor
+        bop            : true,  // Bill of Processes Editor
         classes        : true,  // Class Browser
         client         : true,  // Mobile Client
         compare        : true,  // BOM Comparison
         dashboard      : true,  // Process Dashboard
-        dpp            : true,  // Digital Product Passports
         editor         : true,  // Specification Editor
         explorer       : true,  // Product Data Explorer
         impactanalysis : true,  // Change Impact Analysis
         instances      : true,  // BOM Instances Editor
-        matrix         : true,  // Matrix Displays (ie Requirements Validation)
         mbom           : true,  // Manufacturing BOM Editor
-        mealign        : true,  // M/E Alignment
-        mepbom         : true,  // M/E & Process BOM Editor
         navigator      : true,  // Workspace Navigator
         pbom           : true,  // Process BOM Editor
         portal         : true,  // PLM POrtal
@@ -2979,6 +2999,13 @@ exports.server = {
         sbom           : true,  // Service BOM Editor
         service        : true,  // Service Portal
         variants       : true,  // Variants Manager
+        
+        // Applications in Development
+        dpp            : true,  // Digital Product Passports
+        inspections    : true,  // Quality Inspections
+        matrix         : true,  // Matrix Displays (ie Requirements Validation)
+        mep            : true,  // M/E/P BOM Editor
+        mrp            : true,  // Material Requirements Planning
 
         // Administration Utitliies
         comparison         : true,  // Tenant Comparison
@@ -3122,11 +3149,6 @@ exports.chrome = {
         url        : '/mbom?',
         label      : 'Edit Manufacturing BOM',
         workspaces : ['items']
-    },{ // M/E Alignment for Products and Equipments
-        id         : 'mealign',
-        url        : '/mealign?',
-        label      : 'M/E Alignment',
-        workspaces : ['products', 'equipments']
     // },{ // MRP for Equipments
     //     id         : 'mrp-equipments',
     //     url        : '/mrp?',
@@ -3141,12 +3163,7 @@ exports.chrome = {
         id         : 'mbom-equipments',
         url        : '/mbom?options=contextfieldidebom:ENGINEERING_BOM,contextfieldidmbom:MANUFACTURING_BOM&',
         label      : 'Edit Manufacturing BOM',
-        workspaces : ['equipments']    
-    // },{ // Process BOM for Products and Equipments
-    //     id         : 'mepbom',
-    //     url        : '/mepbom?',
-    //     label      : 'Edit Process BOM',
-    //     workspaces : ['products', 'equipments']                
+        workspaces : ['equipments']               
     },{ // Variants Manager for Items
         id         : 'variants-items',
         url        : '/variants?',

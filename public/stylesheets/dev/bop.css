@@ -1,14 +1,16 @@
 :root {
     
-    --border-landing-h : 36px;
-    --border-landing-v : 18px;    
-    --border-v           : 18px;
-    --border-h           : 24px;
-    --width-search : 500px;
-    --width-viewer          : 600px;
+    --border-v : 16px;
+    --border-h : 24px;
+
+    --height-viewer : 300px;
+
+    --width-bop : 540px;
+    --width-bom : 640px;
 
 
 
+    --width-viewer          : 540px;
     --width-viewer-large    : 800px;
     --width-details         : 380px;
     --width-field-label     : 140px;
@@ -20,60 +22,54 @@
 
 }
 
+.panel-title-top { 
+    font-size  : 12px; 
+    height     : 14px;
+    min-height : 14px;
+}
+.multi-line > .panel-title {
+    gap : 2px;
+}
+.multi-line > .panel-title > .panel-title-main { 
+    font-size : 14px;
+}
+
 
 /* MASTER LAYOUT */
 /* ----------------------------------------------------------------------------- */
-#views,
-#search {
-    border-width : var(--border-landing-v) var(--border-landing-h);
+#main > div { border-width : var(--border-v) var(--border-h); }
+#bop {
+    top    : 0px;
+    bottom : 0px;
+    left   : 0px;
+    width  : var(--width-bop);
 }
-#views {
-    right : calc(var(--width-search) + (2 * var(--border-landing-h)));
+#process {
+    top    : 0px;
+    right  : calc(var(--width-bom) + (2 * var(--border-h)));
+    bottom : 0px;
+    left   : calc(var(--width-bop) + (2 * var(--border-h))); 
 }
-#search {
-    width : var(--width-search);
-}
-#mebom,
-#pbom {
-    border-width : var(--border-h) var(--border-h) var(--border-v) var(--border-h);
-    width        : calc(50% - (var(--width-viewer) / 2) -  (2 * var(--border-h)));
-}
-#mebom {
-    left : var(--width-viewer);
+#design {
+    top    : 0px;
+    bottom : 0px;
+    right  : 0px;
+    width  : var(--width-bom);
 }
 .viewer {
-    width           : var(--width-viewer);
+    height : var(--height-viewer);
 }
-#materials {
-    border-width    : var(--border-h) var(--border-h) var(--border-v) var(--border-h);
-    top             : var(--width-viewer);
-    bottom          : 0px;
-    left            : calc(var(--width-bom) + (2 * var(--border-h)));
-    width           : calc(var(--width-viewer) - (2 * var(--border-h)));
+#bom {
+    top : calc(var(--height-viewer) + var(--border-v));
 }
-#panel {
-    border-width    : var(--border-h) var(--border-h) var(--border-v) var(--border-h);
-    top             : 0px;
-    right           : calc(var(--width-details) + (2 * var(--border-h)));
-    bottom          : 0px;
-    left            : calc(var(--width-viewer) + var(--width-bom) + (2 * var(--border-h))); 
-}
+
 #details {
-    border-width    : var(--border-v) var(--border-h);
-    top             : 0px;
-    right           : 0px;
-    bottom          : 0px;
-    width           : var(--width-details);
+    top    : 0px;
+    right  : 0px;
+    bottom : 0px;
+    width  : var(--width-details);
 }
 
-.screen-landing #main,
-.screen-landing #header-subtitle,
-.screen-landing #header-toolbar .button { display : none; }
-.screen-main #landing { display : none; }
-
-
-#pbom-action-save { order : -1; }
-.panel-actions { justify-content: end;}
 
 .no-bom #bom { left : calc(-1px - var(--width-bom) - (2 * var(--border-h))); }
 .no-bom .viewer { left : 0px; height : var(--width-viewer-large); width : var(--width-viewer-large); }
@@ -86,26 +82,6 @@
 #guiviewer3d-toolbar > div { margin: 0px 0px !important; }
 #process-files-list-upload { display : none; }
 .button.icon { font-weight : 200; }
-
-
-
-tr.mcad-item > .tree-icon > .icon::before { content : '\f720'; fsont-variation-settings: 'FILL' 1; }
-tr.ecad-item > .tree-icon > .icon::before { content : '\e322'; }
-tr.class-cable > .tree-icon > .icon::before { content : '\efe6'; }
-
-.tree-item.drag-hover td {
-
-    color               : var(--color-yellow-500);
-    border-bottom-color : var(--color-yellow-500);
-
-}
-
-
-
-/* M/E BOM */
-/* ----------------------------------------------------------------------------- */
-.ecad-item.missing > td { background : var(--color-red-600); }
-
 
 
 /* ROOT SELECTION */
@@ -163,9 +139,6 @@ tr.class-cable > .tree-icon > .icon::before { content : '\efe6'; }
 
 /* BOM */
 /* ----------------------------------------------------------------------------- */
-#bom-header {
-    border : none;
-}
 .column-icon {
     max-width  : 20px;
     width      : 20px;
@@ -332,86 +305,6 @@ tr.bom-item:hover .bom-actions {
 }
 
 
-/* PROCESS SELECTION */
-/* ----------------------------------------------------------------------------- */
-#process-selection {
-    border-width    : 56px;
-    display         : flex;
-    flex-direction  : column;
-    gap             : 20px;
-    position        : absolute;
-    top             : 0px;
-    right           : 0px;
-    bottom          : 0px;
-    left            : 0px;
-}
-#process-selection > div {
-    flex-grow : 1;
-}
-#process-selection-header {
-    max-height : 60px;
-}
-#process-selection-message,
-#process-selection-item {
-    top         : 64px;
-    height      : 24px;
-    line-height : 24px;
-    max-height : 24px;
-    text-align  : center;
-}
-#process-selection .panel-header {
-    background  : var(--color-surface-level-4);
-    border      : none;
-    height       : 42px;
-}
-#process-selection .panel-title {
-    padding    : 0px;
-    text-align : center;
-}
-#process-selection .panel-title-main {
-    font-size   : 16px;
-    font-weight : normal;
-    height      : 42px;
-    line-height : 42px;
-}
-#process-selection .panel-controls {
-    display : none;
-}
-#process-selection .panel-content {
-    position : unset;
-}
-#process-selection .panel-footer {
-    position : unset;
-    padding  : 0px 44px;
-}
-#process-selection .processing {
-    margin-top  : 64px;
-    margin-left : calc(50% - 38px);
-    position    : unset;
-}
-
-#process-selection-close {
-    top  : 40px;
-    left : unset !important;
-}
-#process-selection-create {
-    height      : 330px;
-    max-height  : 330px;
-    min-height  : 330px;
-}
-#process-selection-create-content {
-    border-width : 12px 24px;
-    border-style : solid;
-    border-color : transparent;
-}
-/* #process-selection tr.content-item td {
-    background : var(--color-surface-level-1);
-} */
-#process-selection .no-data {
-    margin-top : 0px;
-}
-
-
 
 /* PROCESS (HEADER) */
 /* ----------------------------------------------------------------------------- */
@@ -430,9 +323,6 @@ tr.bom-item:hover .bom-actions {
     right    : 0px;
     bottom   : 0px;
     left     : 0px;
-}
-#process-title {
-    font-size : 18px;
 }
 /* #process-tabs {
     padding : 0px var(--border-h);
@@ -696,14 +586,6 @@ tr.bom-item:hover .bom-actions {
 #process-operations-header {
     display         : flex;
     justify-content : space-between;
-}
-#process-operations-title {
-    padding : 0px 14px;
-}
-#process-operations-controls {
-    display : flex;
-    gap     : 8px;
-    padding : 0px 14px;
 }
 
 #process-operations-list {

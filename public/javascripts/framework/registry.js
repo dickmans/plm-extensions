@@ -2178,7 +2178,7 @@ const registry = {
             },
             tableDisplayMode : {
                 title       : 'Table Display Mode',
-                description : "How the grid is displayed (valid for layout 'table'): 'table' shows one row per record, 'rotated' swaps columns and rows with field names and key field fixed, 'single' shows one record at a time as form with navigation. Users can change it with the selector, the setting defines the default",
+                description : "How the table is displayed, only applies when layout is set to 'table'. 'table' shows one row per record, 'rotated' swaps columns and rows with field names and key field fixed, 'single' shows one record at a time as form with navigation. This setting defines the default, users may change it if 'tableDisplayModeSelector' is enabled.",
                 default     : 'table',
                 type        : 'select',
                 list        : ['table', 'rotated', 'single']
@@ -2570,6 +2570,18 @@ const registry = {
                 description : "Drive the contents being displayed when expanding a content item",
                 default     : '',
                 type        : 'json',
+            },            
+            expandRefDes : {
+                title       : 'Expand Ref Des',
+                description : "Provide the Display Name of a BOM Field to expand all given instances (ie Reference Designator) ",
+                default     : '',
+                type        : 'string',
+            },            
+            compareRefDesAgainst : {
+                title       : 'Compare Ref Des Against',
+                description : "Provide the Display Name of a BOM Field to determine the expected number of instances and to compare it against the amount of items retrieved by setting expandRefDes (which must be enabled).",
+                default     : '',
+                type        : 'string',
             },            
             disconnectButtonIcon : {
                 title       : 'Disconnect Button Icon',

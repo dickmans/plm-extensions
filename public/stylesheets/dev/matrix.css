@@ -7,6 +7,7 @@
     --border-status-bar    : 6px;
     --height-create-dialog : 600px;
     --width-details        : 600px;
+    --width-tree-minimized : 640px;
 
     --color-status-success : var(--color-status-green);
     --color-status-failure : var(--color-status-red);
@@ -18,6 +19,8 @@
 
 
 .tree-first-col { max-width : unset !important; }
+.item.with-tabs.no-sub-title > .panel-tabs    { top: 44px; }
+.item.with-tabs.no-sub-title > .panel-content { top: 78px; }
 
 
 
@@ -52,8 +55,8 @@ th.tree-first-col {
 .no-details #details { right : calc(-1px - var(--width-details) - (2 * var(--border-h))); }
 
 .details-maximized #tree,
-.details-maximized #status-bar { right : 75%; }
-.details-maximized #details { width : calc(75% - (2 * var(--border-h))); }
+.details-maximized #status-bar { right : calc(100% - var(--width-tree-minimized)); }
+.details-maximized #details { left : var(--width-tree-minimized); width : unset; }
 .details-maximized #tree-controls { display : none; }
 
  
@@ -93,6 +96,17 @@ table .button.icon {
     width      : 72px;
 }
 
+
+/* TOOLBAR */
+/* ----------------------------------------------------------------------------- */
+.with-details .with-dynamic-label { 
+    font-size     : 0px;
+    padding-left  : 6px;
+    padding-right : 6px;
+    max-width     : 24px;
+    min-width     : 24px;
+    width         : 24px;
+}
 
 
 /* LATEST RESULT COLUMN */

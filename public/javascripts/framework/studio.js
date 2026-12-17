@@ -434,7 +434,6 @@ function insertCommonOptionControl(className, key, commonOption, defaultValue) {
             if(defaultValue !== null) elemControl.val(defaultValue);
             break;
 
-
     }
 
     elemControl.attr('data-id', key).addClass('panel-option-control').addClass('button');

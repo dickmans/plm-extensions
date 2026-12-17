@@ -122,15 +122,14 @@ $(document).ready(async function() {
             }];
         }
 
-        console.log(paramsCreate);
-
         paramsSummary = {
             ...profile.panels.insertItemSummary || {},
-            id              : 'details',
-            hideCloseButton : true,
-            summaryLayout   : 'tabs',
-            summaryContents : profile.panels.summaryContents || [
-                { type : 'details'     },
+            id               : 'details',
+            hideCloseButton  : true,
+            maximizeMinimize : true,
+            summaryLayout    : 'tabs',
+            summaryContents  : profile.panels.summaryContents || [
+                { type : 'details', params : { hideHeader : true } },
                 { type : 'grid', params : { filtering : true, grouping : true, sorting : true, charts : true }       },
                 { type : 'attachments' },
                 { type : 'images', params    : { id : 'item-section-images' , layout : 'grid', contentSize : 'm' } }
@@ -297,6 +296,7 @@ function insertColumnToggles() {
         .addClass('button')
         .addClass('with-icon')
         .addClass('icon-plus')
+        .addClass('with-dynamic-label')
         .html('Unhide All Columns')
         .attr('title', 'Click to unhide all matrix columns')
         .click(function() {
@@ -307,6 +307,7 @@ function insertColumnToggles() {
         .addClass('button')
         .addClass('with-icon')
         .addClass('icon-minus')
+        .addClass('with-dynamic-label')
         .html('Hide All Columns')
         .attr('title', 'Click to hide all matrix columns')
         .click(function() {

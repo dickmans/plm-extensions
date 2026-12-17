@@ -1484,7 +1484,6 @@ router.post('/clone', function(req, res) {
         headers.Accept = 'application/vnd.autodesk.plm.meta+json';
     
     axios.post(url, formData, { headers : headers }).then(function (response) {
-        console.log(response)
         sendResponse(req, res, { 'data' : response.headers.location }, false);
     }).catch(function (error) {
         sendResponse(req, res, error.response, true);

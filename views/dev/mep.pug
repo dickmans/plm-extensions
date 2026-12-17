@@ -10,7 +10,7 @@ block head
 
 block body
 
-    body.surface-level-1.no-details.screen-landing
+    body.surface-level-1.no-details.screen-landing.no-dashboard.no-processes
 
         #header.dark
             #header-logo
@@ -18,7 +18,18 @@ block body
             #header-subtitle.hidden
             #header-toolbar
                 #home.button.icon.icon-home(title="Click to return to landing page")
-                #new.button.with-icon.icon-create(title="Create new Lean Change Order for selected items") Create New LCO
+                #new.button.icon.icon-create(title="Create new Lean Change Order for selected items")
+                select#layout.button
+                    option(value='' disabled selected hidden) Select Layout
+                    option(value='standard') Standard
+                    option(value='float'   ) Floating Viewer
+                    option(value='large'   ) Large Viewer
+                    option(value='off'     ) Viewer Off
+                #cross-filter.button.with-icon.icon-check-box(title="") X-Filter
+                #no-colors.button.with-icon.icon-check-box(title="") No Colors
+                .spacer
+                #toggle-dashboard.button.with-toggle(title="") Dashboard
+                #toggle-processes.button.with-toggle(title="") Processes
                 #header-avatar
         
         #landing.screen.no-header
@@ -27,87 +38,118 @@ block body
             .surface-level-1.pos-abs-max#views
             .surface-level-2.pos-abs-right#search
 
+        
+        //- #dashboard-filter-bar.hidden
+        //-     #dashboard-filter-message Filtered by 
+        //-     #dashboard-filter-types
+        //-     #dashboard-filter-actions 
+        //-         #dashboard-filter-edit Edit 
+        //-         #dashboard-filter-clear Clear All
+
         #main.screen
-               
+
+            .surface-level-3.pos-abs-left#dashboard.no-scrollbar
+                #dashboard-counters
+                    .panel-header 
+                        .panel-title 
+                            .panel-title-main#dashboard-counters-title
+                        .panel-controls 
+                            .button#clear-counters-selection.hidden Clear Selection
+                    .panel-content#dashboard-counters-message Selecct from the list of types below to filter the BOM structures. Multiple types can be selected. The counters indicate the number of items in Mechanical, Electrical and Produciton BOM.
+                    .panel-content#dashboard-counters-content.pos-abs-max.no-scrollbar
+                #dashboard-overall
+                    .panel-header 
+                        .panel-title 
+                            .panel-title-main#dashboard-overall-title
+                    .panel-content
+                        .comparison-bar.uniqueM
+                            .label Only in MBOM
+                            .value ?
+                        .comparison-bar.revision
+                            .label Revision Mismatch
+                            .value ?
+                        .comparison-bar.quantity
+                            .label Quantity Mismatch
+                            .value ?
+                        .comparison-bar.matching
+                            .label Exact Matches
+                            .value ?
+                        .comparison-bar.uniqueE
+                            .label Only in EBOM
+                            .value ?
+                #dashboard-types
+                    .panel-header 
+                        .panel-title 
+                            .panel-title-main#dashboard-types-title
+                    .panel-content
+
             .surface-level-2.pos-abs-left#viewer.viewer
             .surface-level-2.pos-abs-left#mcad
-            .surface-level-2.pos-abs-left#mcad-status.mode-edit.hidden
-                .button.matching.report-bar
+            .surface-level-2.pos-abs-bottom#mcad-status
+                .button.matching.status-bar
                     .label Matches 
                     .value 0
-                .button.quantity.report-bar
+                .button.quantity.status-bar
                     .label Quantity 
                     .value 0
-                .button.revision.report-bar
+                .button.revision.status-bar
                     .label Revision
                     .value 0
-                .button.missing.report-bar
+                .button.missing.status-bar
                     .label Missing
                     .value 0
             .surface-level-2.pos-abs-right#ecad        
-            .surface-level-2.pos-abs-rigth#ecad-status.mode-edit.hidden
-                .button.matching.report-bar
+            .surface-level-2.pos-abs-bottom#ecad-status
+                .button.matching.status-bar
                     .label Matches 
                     .value 0
-                .button.quantity.report-bar
+                .button.quantity.status-bar
                     .label Quantity 
                     .value 0
-                .button.revision.report-bar
+                .button.revision.status-bar
                     .label Revision
                     .value 0
-                .button.missing.report-bar
+                .button.missing.status-bar
                     .label Missing
-                    .value 0          
-            
-            .surface-level-3.pos-abs-right#dashboard.mode-align
-                #dashboard-counters.pos-abs-top
-                    .panel-header 
-                        .panel-title 
-                            .panel-title-main BOM Match by Item Type &amp; Number
-                        .panel-controls 
-                            .button.with-toggle.toggle-off#toggle-counters Show All                            
-                    .panel-content#dashboard-counters-content.pos-abs-max.no-scrollbar
-                //- .report
-                    
-                    #report-grid.pos-abs-max
-                //- .report-header Summary
-                //- .report 
-                    .report-title Item Count by Type 
-                    .report-content#report-counters
-                #dashboard-comparison
-                    .panel-header 
-                        .panel-title 
-                            .panel-title-main Overall BOM Match
-                        .panel-controls 
-                            .button.with-toggle.toggle-off#toggle-comparison.disabled Split by type
-                    .panel-content
-                        #dashboard-comparison-overall.report-bars 
-                            .report-bar.button.missingM
-                                .label MCAD Missing
-                                .value 0 
-                            .report-bar.button.quantity
-                                .label Quantity
-                                .value 0 
-                            .report-bar.button.revision
-                                .label Revision
-                                .value 0 
-                            .report-bar.button.matching
-                                .label Match
-                                .value 0 
-                            .report-bar.button.missingE 
-                                .label ECAD Missing
-                                .value 0 
-                        #dashboard-comparison-types.hidden
-                //- .separator 
-                //- .report
-                    //- .report-title Related Processes 
-                #dashboard-processes.pos-abs-bottom
+                    .value 0         
+            .surface-level-3.pos-abs-right#pbom
+            .surface-level-2.pos-abs-bottom#pbom-sources
+                .button.status-bar
+                    .label Mechanical 
+                    .value 0
+                .button.status-bar
+                    .label Electrical 
+                    .value 0
+                .button.status-bar
+                    .label Production
+                    .value 0
+
+            .surface-level-4.pos-abs-right#details
+            .surface-level-4.pos-abs-right#processes           
+                
             //- .surface-level-1#alignment.pos-abs-bottom
             //-     #tabs.tabs(data-tab-group='types')
             //-     #grids
-            .surface-level-3.pos-abs-right#editor.mode-edit.hidden            
-            .surface-level-2.pos-abs-right#details
-            .surface-level-2#ecad-files.pos-abs-right
+            //- .surface-level-3.pos-abs-right#assignment.hidden
+            //-     #assignment-overall
+            //-         .panel-header 
+            //-             .panel-title 
+            //-                 .panel-title-main Assignment status
+            //-         .panel-content
+            //-             #assignment-chart-overall.status-bars
+            //-     #assignment-types
+            //-         .panel-header 
+            //-             .panel-title 
+            //-                 .panel-title-main Status by M/E type
+            //-         .panel-content#assignment-chart-types.assignment-chart-rows
+            //-     #assignment-locations
+            //-         .panel-header 
+            //-             .panel-title 
+            //-                 .panel-title-main Status by location
+            //-         .panel-content#assignment-chart-locations.assignment-chart-rows
+            //- .surface-level-3.pos-abs-right#editor.hidden            
+
+            //- .surface-level-2#ecad-files.pos-abs-right
 
 
             #create.dialog.surface-level-1

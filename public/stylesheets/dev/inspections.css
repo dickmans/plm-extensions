@@ -1,0 +1,277 @@
+/* Quality Inspections */
+:root {
+    
+    --border-landing-v : 24px;
+    --border-landing-h : 36px;
+
+    --border-main-v : 18px;
+    --border-main-h : 32px;
+
+    --width-viewer : 300px;
+
+    --width-mow     : 300px;
+    --width-recents : 300px;
+
+}
+
+
+/*  MASTER LAYOUT  */
+/* ----------------------------------------------------------------------------- */
+#landing > div { 
+    border-width : var(--border-landing-v) var(--border-landing-h); 
+    position     : absolute;
+}
+
+#mow     { top : 0px; right : 40%; bottom : 50%; left : 0px; }
+#recents { top : 0px; right : 0px; bottom : 50%; left : 60%; }
+#views   { top : 50%; right : 0px; bottom : 0px; left : 0px; }
+
+#main > div { 
+    border-width : var(--border-main-v) var(--border-main-h); 
+    position     : absolute;
+}
+
+
+/*  QUALITY INSPECTION  */
+/* ----------------------------------------------------------------------------- */
+#item-grid        { top : 0px; right : calc(24px + var(--width-viewer)); bottom : 0px; left : 0px; }
+.viewer           { top : 0px; right : 0px; height : var(--width-viewer); width : var(--width-viewer); }
+#item-attachments { top : var(--width-viewer); right : 0px; bottom : 0px; width : var(--width-viewer); }
+#item-content { overflow : hidden; }
+#item-content > div { border-width : 0px; }
+#guiviewer3d-toolbar { display : none; }
+
+
+
+/* ----- Screens ----- */
+#qi-landing,
+#qi-inspection,
+#qi-phone-overview,
+#qi-phone-capture {
+    position : absolute;
+    top      : 0px;
+    right    : 0px;
+    bottom   : 0px;
+    left     : 0px;
+}
+
+
+/* ----- Landing page : three columns (desktop and tablet) ----- */
+#qi-landing-tabs {
+    display : none;
+}
+#qi-landing > .panel-top {
+    position : absolute;
+    top      : 0px;
+    bottom   : 0px;
+}
+/* #mow             { left : 0%;  }
+#workspace-views { left : 36%;  }
+#recents         { right : 0px; } */
+
+
+/* ----- Desktop and tablet : part details and viewer on the left, measurements on the right ----- */
+#qi-inspection > .panel-top {
+    position : absolute;
+    top      : 0px;
+    right    : 0px;
+    bottom   : 0px;
+    left     : 0px;
+}
+#item > .item-content > #qi-part {
+    top    : 0px;
+    left   : 0px;
+    width  : 34%;
+    height : 45%;
+}
+#item > .item-content > #qi-viewer {
+    top    : 45%;
+    left   : 0px;
+    width  : 34%;
+    bottom : 0px;
+}
+#item > .item-content > #qi-measurements {
+    top    : 0px;
+    left   : 34%;
+    right  : 0px;
+    bottom : 0px;
+}
+
+/* .platform-desktop #qi-landing > div {
+    border-width : var(--border-width-v) var(--border-width-h);
+} */
+/* .platform-desktop #mow             { width : var(--width-mow); }
+.platform-desktop #workspace-views { left : calc(var(--width-mow) + (2 * var(--border-width-h))); right : calc(var(--width-recents) + (2 * var(--border-width-h))); }
+.platform-desktop #recents         { width : var(--width-recents); } */
+
+
+/* ----- Phone : landing page with one list at a time, tabs at the bottom ----- */
+body.qi-phone #qi-landing-tabs {
+    display    : flex;
+    gap        : var(--spacer-xs);
+    height     : 48px;
+    padding    : var(--spacer-xs);
+    position   : absolute;
+    right      : 0px;
+    bottom     : 0px;
+    left       : 0px;
+}
+body.qi-phone #qi-landing-tabs > .button {
+    flex            : 1;
+    justify-content : center;
+    text-align      : center;
+}
+body.qi-phone #qi-landing > .panel-top {
+    top    : 0px;
+    right  : 0px;
+    bottom : 48px;
+    left   : 0px;
+    width  : auto;
+}
+
+
+/* ----- Phone : overview ----- */
+#qi-phone-head {
+    display     : flex;
+    flex-wrap   : wrap;
+    gap         : var(--spacer-xs);
+    align-items : center;
+    padding     : var(--spacer-s) var(--spacer-m) 0px var(--spacer-m);
+    position    : absolute;
+    top         : 0px;
+    right       : 0px;
+    left        : 0px;
+}
+#qi-phone-title {
+    flex        : 1 1 100%;
+    font-size   : 20px;
+    font-weight : bold;
+}
+#qi-phone-status {
+    flex : 1;
+}
+#qi-phone-workflow {
+    display : none;
+}
+#qi-phone-stats {
+    display   : flex;
+    flex-wrap : wrap;
+    gap       : var(--spacer-xs);
+    padding   : 0px var(--spacer-m);
+    position  : absolute;
+    top       : 88px;
+    right     : 0px;
+    left      : 0px;
+}
+.qi-stat {
+    background    : var(--color-surface-level-2);
+    border-radius : 6px;
+    flex          : 1;
+    padding       : var(--spacer-xs) var(--spacer-s);
+    text-align    : center;
+}
+.qi-stat-value {
+    font-size   : 24px;
+    font-weight : bold;
+}
+.qi-stat-label {
+    font-size : 12px;
+    opacity   : 0.7;
+}
+.qi-stat.qi-fail .qi-stat-value {
+    color : var(--color-status-red-bright);
+}
+.qi-progress {
+    background    : var(--color-surface-level-3);
+    border-radius : 4px;
+    flex          : 1 1 100%;
+    height        : 8px;
+    overflow      : hidden;
+}
+.qi-progress-bar {
+    background : var(--color-status-green-bright);
+    height     : 100%;
+}
+#qi-phone-actions {
+    padding  : 0px var(--spacer-m);
+    position : absolute;
+    top      : 196px;
+    right    : 0px;
+    left     : 0px;
+}
+#qi-phone-start {
+    justify-content : center;
+    text-align      : center;
+    width           : 100%;
+}
+#qi-phone-details {
+    position : absolute;
+    top      : 252px;
+    right    : 0px;
+    bottom   : 0px;
+    left     : 0px;
+}
+
+
+/* ----- Phone : capture, viewer on top and one measurement at the bottom ----- */
+#qi-phone-capture > .viewer {
+    position : absolute;
+    top      : 0px;
+    right    : 0px;
+    left     : 0px;
+    height   : 42%;
+}
+#qi-phone-measurement {
+    position : absolute;
+    top      : 42%;
+    right    : 0px;
+    bottom   : 0px;
+    left     : 0px;
+    overflow : hidden;
+}
+#qi-phone-row {
+    position : absolute;
+    top      : 0px;
+    right    : 0px;
+    left     : 0px;
+    height   : calc(100% - 196px);
+}
+#qi-phone-entry {
+    display  : flex;
+    gap      : var(--spacer-xs);
+    padding  : 0px var(--spacer-m);
+    position : absolute;
+    right    : 0px;
+    bottom   : 56px;
+    left     : 0px;
+}
+.qi-field {
+    display        : flex;
+    flex           : 1;
+    flex-direction : column;
+    gap            : var(--spacer-xxs);
+}
+.qi-field input {
+    font-size : 18px;
+    width     : 100%;
+}
+#qi-phone-result {
+    font-size : 13px;
+}
+#qi-phone-result.qi-pass    { color : var(--color-status-green-bright); }
+#qi-phone-result.qi-fail    { color : var(--color-status-red-bright);   }
+#qi-phone-result.qi-pending { opacity : 0.7; }
+#qi-phone-nav {
+    display  : flex;
+    gap      : var(--spacer-xs);
+    padding  : 0px var(--spacer-m);
+    position : absolute;
+    right    : 0px;
+    bottom   : var(--spacer-xs);
+    left     : 0px;
+}
+#qi-phone-nav > .button {
+    flex            : 1;
+    justify-content : center;
+    text-align      : center;
+}

@@ -1,28 +1,15 @@
-let links             = {};
-let workspaces        = [];
-let paramsDetails     = {};
-let completionEvents  = { landing : false };
-let mappingTablesData = [];    // Stores relevant data of mapping tables managed in M/E Alignment application
-
-let wsConfig            = { items : {}, processes : {}, operations : {} };
+// let wsConfig            = { items : {}, processes : {}, operations : {} };
+let links               = {};
 let bomPartsList        = [];
 let picklists           = { processTypes  :[], operationTypes : [], machines : [] };
 let processPartsList    = [];
 let collapseOperations  = true;
 
-// TODO : Create Root Node
-// TODO : Add Nodes
-// TODO : Handle BOM Quantity for ME items in MEBOM
-// TODO : Color codes
-// TODO : Color Bar
-// TODO : Insert sub nodes
-// TODO : Number / Title as columsn in Process BOM
-// TODO : Actions for assemblies
-// TODO : Add From Library
-// TODO : Cross Highlight
-// TODO : Quantity Comparison
-// TODO : Make / Buy Handling
 
+let wsConfig           = { processes : { fieldIds : { title : 'TITLE'}}, operations : {} };
+
+let bomProcesses  = [];
+let bomOperations = [];
 
 
 let paramsCreateProcess = {
@@ -32,6 +19,12 @@ let paramsCreateProcess = {
     firstSectionOnly    : true,
     fieldsEx            : ['LIST_OF_OPERATIONS'],
     contextItemFields   : [],
+};
+let paramsExistingProcesses = {
+    headerLabel : 'Open Existing Manufacturing Process',
+    contentSize : 'm',
+    layout      : 'table',
+    textNoData  : 'There are no processes yet'
 };
 let filterExistingProcesses = [{
     field       : '',
@@ -43,6 +36,19 @@ let paramsSources = {
     fieldsEx    : ['Manufacturer Part Number', 'Manufacturer'],
     textNoData  : 'No sources defined for this item in PLM'
 };
+let paramsDetails = {
+    editable        : false,
+    toggles         : false,
+    useCache        : true,
+    contentSize     : 's',
+    headerLabel     : 'descriptor',
+    headerTopLabel  : 'Item Details',
+    // layout          : 'narrow',
+    // expandSections  : ['Basic'],
+    fieldsEx        : ['ACTIONS'],
+    sectionsEx      : ['Classification','Others'],
+    collapseContents : true
+}
 let colors = {
     hex    : ['#CE6565', '#E0AF4B', '#E1E154', '#90D847', '#3BD23B', '#3BC580', '#3BBABA', '#689ED4', '#5178C8', '#9C6BCE', '#D467D4', '#CE5C95'],
     vector : [
@@ -60,161 +66,348 @@ let colors = {
         [206/255,  92/255, 149/255, 0.8]
     ]
 }
+// http://localhost:8080/bop?dmsId=19263&wsId=95
+
+
 
 
 $(document).ready(function() {
 
-    setApplicationLabels();
+    appendOverlay(true);
+    setDefaults();
     setUIEvents();
-    insertMenu();    
-    appendOverlay();
 
-    workspaces = config.mappingTables.types;
+    let requests = [
+        $.get('/plm/details' , { link : urlParameters.link }),
+        $.get('/plm/picklist', { link : '/api/v3/lookups/' + config.operations.picklists.operationTypes }),
+    ]; 
 
-    paramsDetails             = config.appEditor.panels.itemDetails;
-    paramsDetails.id          = 'details';
-    paramsDetails.headerLabel = paramsDetails.headerLabel || 'descriptor';  
+    getFeatureSettings('bop', requests, function(responses) {
 
-    let requests = [ $.get('/services/chrome') ];
-    let index    = 0;
+        console.log(responses);
 
-    for(let workspace of workspaces) {
-        workspace.index = index++;
-        requests.push($.get('/plm/grid-columns', { wsId : workspace.workspaceId, useCache : true }));    
-    }
+        $('#header-subtitle').html(responses[0].data.title);
 
-    // let requests = [ 
-    //     $.get('/services/chrome'),
-    //     // $.get('/plm/picklist', { link : '/api/v3/lookups/' + config.pbom.picklists.processTypes   }),
-    //     // $.get('/plm/picklist', { link : '/api/v3/lookups/' + config.pbom.picklists.operationTypes }),
-    //     // $.get('/plm/picklist', { link : '/api/v3/lookups/' + config.pbom.picklists.equipmentTypes }),
-    //     // $.get('/plm/sections', { wsId : config.pbom.workspaces.processes.workspaceId }),
-    //     // $.get('/plm/sections', { wsId : config.pbom.workspaces.operations.workspaceId }),
-    //     // $.get('/plm/bom-views-and-fields', { wsId : config.pbom.workspaces.processes.workspaceId   }),
-    //     // $.get('/plm/bom-views-and-fields', { wsId : config.pbom.workspaces.operations.workspaceId  }),
-    //     // $.get('/plm/bom-views-and-fields', { wsId : (config.pbom.workspaces.items.workspaceId || 57) })
-    // ];
+        links.context = urlParameters.link;
+        links.bom     = getSectionFieldValue(responses[0].data.sections, config.context.fieldIdBOM, '', 'link');
+        links.bop     = getSectionFieldValue(responses[0].data.sections, config.context.fieldIdBOP, '', 'link');
 
-    getFeatureSettings('mebom', requests, function(responses) {
+        picklists.operationTypes = responses[1].data.items;
 
-        dataContextMenu = responses[0];
+        wsConfig.processes.workspaceId = links.bop.split('/')[4];
 
-        for(let index = 1; index < responses.length; index++) {
-            workspaces[index - 1].columns = responses[index].data.fields;
-        }        
-
-        if(urlParameters.link === '') setLandingPage();
-        else openItem(urlParameters.link);
-
-        // wsConfig.items      = config.pbom.workspaces.items;
-        // wsConfig.processes  = config.pbom.workspaces.processes;
-        // wsConfig.operations = config.pbom.workspaces.operations;
-
-        // urlParameters.title      = responses[0].data.title;
-        // picklists.processTypes   = responses[1].data.items;
-        // picklists.operationTypes = responses[2].data.items;
-        // picklists.machines       = responses[3].data.items;
-
-        // wsConfig.processes.sections  = responses[4].data;
-        // wsConfig.operations.sections = responses[5].data;
-
-        // getBOMViewDefinition(responses[6].data, config.pbom.workspaces.processes.bomViewName , wsConfig.processes );
-        // getBOMViewDefinition(responses[7].data, config.pbom.workspaces.operations.bomViewName, wsConfig.operations);
-        // getBOMViewDefinition(responses[8].data, config.pbom.workspaces.items.bomViewName     , wsConfig.items     );
+        requests = [
+            $.get('/plm/details',              { link : links.bop               , useCache : true }),
+            $.get('/plm/fields',               { wsId : wsConfig.processes.workspaceId, useCache : true }),
+            $.get('/plm/bom-views-and-fields', { wsId : wsConfig.processes.workspaceId, useCache : true }),
+        ]      
         
-        // filterExistingProcesses[0].field    = wsConfig.processes.fields.bom;
-        // paramsExistingProcesses.fieldsIn    = config.pbom.workspaces.processes.searchResultColumnsIn || ['DESCRIPTOR'];
-        // paramsExistingProcesses.fieldsEx    = config.pbom.workspaces.processes.searchResultColumnsEx || ['DESCRIPTOR'];
-        // paramsCreateProcess.fieldsEx        = config.pbom.workspaces.processes.creationFieldsEx || [];
+        Promise.all(requests).then(function(responses) {
 
-        // paramsCreateProcess.contextItemFields.push(wsConfig.processes.fields.bom);
+            $('#bop-descriptor').html(responses[0].data.title);
 
-        // if(urlParameters.wsId == wsConfig.processes.workspaceId) {  
-            
-        //     // Launched from Manufacturing Process
+            getBOMViewDefinition(responses[2].data, config.processes.bomViewName, wsConfig.processes, true);
 
-        //     links.bop = urlParameters.link;
-        //     links.bom = getSectionFieldValue(responses[0].data.sections, wsConfig.processes.fields.bom       , '', 'link');
-        //     links.boo = getSectionFieldValue(responses[0].data.sections, wsConfig.processes.fields.operations, '', 'link');
+            links.loo = getSectionFieldValue(responses[0].data.sections, config.processes.fieldIds.listOfOperations, '', 'link');
 
-        //     insertViewerForBOM();
+            wsConfig.operations.workspaceId = links.loo.split('/')[4];
 
-        //     links.process   = links.bop;
-        //     links.operation = links.boo;
-        //     links.item      = links.bom;
+            $.get('/plm/bom-views-and-fields', { wsId : wsConfig.operations.workspaceId, useCache : true }, function(response) {
 
-        //     setApplicationTitles();
-        //     showProcessEditor();
+                getBOMViewDefinition(response.data, config.operations.bomViewName, wsConfig.operations, true);
+                initEditor();
 
-        // } else { 
-            
-        //     // Not launched from Manufacturing Process
+            });
 
-        //     links.bom = urlParameters.link;
-        //     showStartupDialog();
-        //     showPBOMSelection();
-
-        // }
-        
-        // insertDetails(links.bom, paramsDetails);
-
-        // insertBOM(links.bom, {
-        //     id                 : 'bom',
-        //     headerTopLabel     : 'Bill of Materials',
-        //     headerLabel        : 'descriptor',
-        //     bomViewName        : config.pbom.workspaces.items.bomViewName,
-        //     contentSize        : 's',
-        //     collapseContents   : true,
-        //     path               : true,
-        //     openInPLM          : true,
-        //     search             : true,
-        //     toggles            : true,
-        //     viewerSelection    : true,
-        //     includeBOMPartList : true,
-        //     fieldsIn           : ['Quantity', 'M/B'],
-        //     afterCompletion    : function(id, data) { afterSourceBOMCompletion(id, data); },
-        //     onClickItem        : function(elemClicked) { selectSourceBOMNode(elemClicked); },
-        // });
+        });
 
     });
 
 });
-function insertViewerForBOM() {
 
-    if(isBlank(links.bom)) return;
+function setDefaults() {
 
-    $.get('/plm/details' , { link : links.bom }, function(response) {
-
-        let linkEBOM = getSectionFieldValue(response.data.sections, 'EBOM'       , '', 'link');
-
-        if(isBlank(linkEBOM)) insertViewer(links.bom); else insertViewer(linkEBOM);
-
-    })
-
-}
-
-
-// Set UI labels and events
-function setApplicationLabels() {
-
-    $('#header-title').html(config.appEditor.labels.appTitle || 'Process BOM Editor');
+    config.labels              = config.labels || {};
+    config.labels.newProcess   = config.labels.newProcess   || 'Process'  ;
+    config.labels.newOperation = config.labels.newOperation || 'Operation';
 
 }
 function setUIEvents() {
 
-    // Header Toolbar Buttons
-    $('#home').click(function(e) {
-        updateURLLink();
-        setLandingPage();
-        removeContextMenuEntries();
-        $('body').removeClass('screen-main').addClass('screen-landing');
-        $('#header-subtitle').html('').addClass('hidden');
-    });    
-    $('#toggle-details').click(function() {
-        e.stopPropagation();
-        $('body').toggleClass('no-details');
+    // Main Toolbar Buttons
+    $('#toggle-timeline').click(function() {
         $(this).toggleClass('toggle-on');
-        viewerResize(200);
+        $('body').toggleClass('layout-timeline');
+        viewerResize(100);
+    });
+
+    $('#toggle-design').click(function() {
+        $(this).toggleClass('toggle-on');
+        $('body').toggleClass('no-design');
+        viewerResize(100);
+    });
+
+    $('#toggle-details').click(function() {
+        $(this).toggleClass('toggle-on').toggleClass('toggle-off');
+        $('body').toggleClass('no-details');
+        viewerResize(100);
+    });
+
+
+    // Process Editor Actions
+    $('#process-add-operation').click(function() {
+        insertOperation({});
+        updateOperationsPosNumbers();
+    });
+
+}
+
+
+// Initial Editor Start
+function initEditor() {
+
+    let requests = [
+        $.get('/plm/bom', { link : links.loo, getBOMPartsList : true, viewId : wsConfig.operations.bomViewId })
+    ]
+
+    Promise.all(requests).then(function(responses) {
+
+        bomOperations = responses[0].data.bomPartsList;
+
+        const paramsBOP = Object.assign(config.panels.insertBOP, {
+            id              : 'bop',
+            onClickItem     : function(elemClicked) { clickProcess(elemClicked); },
+            afterCompletion : function(id, data) { 
+                bomProcesses  = data.bomPartsList;
+                for(let process of bomProcesses) {
+                    process.loo = '';
+                    for(let field of process.fields) {
+                        if(field.fieldId === config.processes.fieldIds.listOfOperations) {
+                            process.loo = field.value.link;
+                            break;
+                        }
+                    }
+                }
+                $('#bop .content-item').first().click(); 
+            }
+        });        
+
+        insertBOM(links.bop, paramsBOP);
+
+    });
+
+    insertViewer(links.bom, { 
+        features : config.viewerFeatures || {}
+    });
+
+    const paramsBOM = Object.assign(config.panels.insertBOM, {
+        id : 'bom',
+    });
+
+    insertBOM(links.bom, paramsBOM);
+
+}
+
+
+// Bill of Process item selection
+function clickProcess(elemClicked) {
+
+    let link = elemClicked.attr('data-link');
+
+    for(let process of bomProcesses) {
+
+        console.log(process);
+
+        if(link === process.link) {
+
+            $('#process-title').html(process.title);
+            $('#process-operations-title').html(process.details[config.processes.fieldIds.listOfOperations] || '');
+            
+            links.process    = process.link;
+            links.operations = process.loo;
+            
+            showProcess();
+            showOperations();
+
+        }
+
+    }
+
+}
+function showProcess() {
+
+    // $('#process-operations-title-main').html('');
+    // $('#process-operations-list').html('');
+    // $('#process-parts-list').html('');
+    // $('#process-sub-title').html('');
+    // $('#process-tabs').children('.selected').click();
+    // $('#process-instructions-text').val('');
+    // $('.process-image').addClass('no-image').addClass('no-canvas');
+
+
+    $.get('/plm/details', { link : links.process }, function(response) {
+
+        console.log(response);
+
+        let instructions = getSectionFieldValue(response.data.sections, config.processes.fieldIds.instructions, '');
+
+        // $('#process-subtitle').html(getSectionFieldValue(response.data.sections, 'SITE', '', 'title'));
+
+        $('#process-instructions-text').val(instructions);
+
+        for(let index = 1; index <= 5; index++) setProcessImage(response, index);
+
+        if(links.operations === '') {
+            links.operations = getSectionFieldValue(response.data.sections, config.processes.fieldIds.listOfOperations, '', 'link');
+            showOperations();
+        }
+
+    });
+
+    const paramsAttachments = Object.assign(config.panels.insertAttachments, {
+        id : 'process-files-list'
+    });      
+
+    insertAttachments(links.process, paramsAttachments);
+
+    // insertDetails(links.process, {
+    //     id : 'process-details',
+    //     hideHeader : true,
+    //     editable : true
+    // })
+
+}
+function showOperations() {
+
+    if(links.operations === '') return;
+
+    let requests = [
+        // $.get('/plm/bom', { link : links.item     , viewId : wsConfig.items.bomViewId     , depth : 1 }),
+        // $.get('/plm/bom', { link : links.process  , viewId : wsConfig.processes.bomViewId , depth : 1 }),
+        $.get('/plm/bom', { link : links.operations, viewId : config.operations.bomViewId, depth : 2 })
+    ];
+
+    Promise.all(requests).then(function(responses) {
+
+        console.log(responses);
+
+        // let boMaterials   = getBOMPartsList({ viewFields : wsConfig.items.bomViewFields}     , responses[0].data);
+        // let boProcesses   = getBOMPartsList({ viewFields : wsConfig.processes.bomViewFields} , responses[1].data);
+        // let boOperations  = getBOMPartsList({ viewFields : wsConfig.operations.bomViewFields}, responses[2].data);
+        let elemOperation = null;
+
+        for(let operation of responses[0].data.bomPartsList) {
+
+            console.log(operation);
+
+            if(nodeOperations.level === 1) {
+                elemOperation = insertOperation({
+                    link                  : nodeOperations.link,
+                    id                    : nodeOperations.dmsId,
+                    edgeId                : nodeOperations.edgeId,
+                    number                : nodeOperations.number,
+                    quantity              : nodeOperations.quantity,
+                    linkParent            : nodeOperations.linkParent,
+                    code                  : nodeOperations.details[wsConfig.operations.fields.code],
+                    name                  : nodeOperations.details[wsConfig.operations.fields.name],
+                    type                  : nodeOperations.details[wsConfig.operations.fields.type],
+                    image                 : nodeOperations.details[wsConfig.operations.fields.image],
+                    instructions          : nodeOperations.details[wsConfig.operations.fields.instructions],
+                    leadTime              : nodeOperations.details[wsConfig.operations.fields.leadTime],
+                    ctHours               : nodeOperations.details[wsConfig.operations.fields.ctHours],
+                    ctMinutes             : nodeOperations.details[wsConfig.operations.fields.ctMinutes],
+                    ctSeconds             : nodeOperations.details[wsConfig.operations.fields.ctSeconds],
+                    ctHoctMillisecondsurs : nodeOperations.details[wsConfig.operations.fields.ctMilliseconds],
+                    noOfTimes             : nodeOperations.quantity,
+                    fusionTeam            : nodeOperations.details[wsConfig.operations.fields.fusionTeam],
+                    description           : nodeOperations.details.DESCRIPTION
+                });
+            } else if(nodeOperations.level === 2) {
+                // console.log(nodeOperations);
+                let wsId = nodeOperations.link.split('/')[4];
+                // console.log(wsId);
+                // console.log(wsConfig.items.workspaceId);
+                if(wsId == wsConfig.items.workspaceId) {
+
+                    console.log(nodeOperations);
+
+                    insertOperationPart(elemOperation, {
+                        link       : nodeOperations.link,
+                        partNumber : nodeOperations.title.split(' - ')[0],
+                        quantity   : nodeOperations.quantity,
+                        title      : nodeOperations.title,
+                        edgeId     : nodeOperations.edgeId
+                    });
+
+                }
+            }
+        }
+
+        $('#process-operations-list').find('select').on('change', function() {
+            $(this).closest('.operation').addClass('changed');
+        });
+        $('#process-operations-list').find('input').on('change', function() {
+            $(this).closest('.operation').addClass('changed');
+        });
+        $('#process-operations-list').find('textarea').on('change', function() {
+            $(this).closest('.operation').addClass('changed');
+        });
+
+        // for(let nodeMaterial of boMaterials) {
+        //     for(let nodeProcess of boProcesses) {
+
+        //         let linkProcessItem = nodeProcess.details[wsConfig.processes.fields.bom];
+
+        //         if(!isBlank(linkProcessItem)) linkProcessItem = linkProcessItem.link;
+
+        //         if(nodeMaterial.link === linkProcessItem) {
+        //             nodeMaterial.source = nodeProcess;
+        //             break;
+        //         }
+
+        //     }
+        // }
+        // for(let nodeMaterial of boMaterials) {
+
+        //     insertMaterial(nodeMaterial);
+
+        // }
+
+        // updateProcessEditorMaterialsList();
+
+        // insertBOMPartsList();
+
+    });
+
+
+}
+
+
+
+
+function setUIEvents2() {
+
+
+    // Main Toolbar Toggles
+    $('#toggle-deseign').click(function() {
+        $(this).toggleClass('toggle-on');
+        $('body').toggleClass('no-design');
+        viewerResize(300);
+    });
+    $('#toggle-details').click(function() {
+        $(this).toggleClass('toggle-on');
+        $('body').toggleClass('no-details');
+        viewerResize(300);
+    });
+
+
+    // Display dialog for selection of matching manufacturing process
+    $('#select-root-process').click(function() {
+        showPBOMSelection();
+    });
+    $('#root-selection-close').click(function() {
+        $('#overlay').hide();
+        $('#root-selection').hide();
     });
 
 
@@ -246,10 +439,7 @@ function setUIEvents() {
         elemParent.find('canvas').html('');
 
     });
-    $('#process-add-operation').click(function() {
-        insertOperation({});
-        updatePosNumbers();
-    });
+
     $('#process-save-operations').click(function() {
         saveOperations();
     });
@@ -287,6 +477,9 @@ function setUIEvents() {
     })
 
 
+
+
+
     // Operations List Navigation
     $('#process-operations-first').click(function() { displayOperation($('#process-operations-list').children().first()); })
     $('#process-operations-prev' ).click(function() { displayOperation($('.operation.max').prev()); })
@@ -309,467 +502,75 @@ function toggleOperationsDisplay() {
 
 
 
-// Landing Page
-function setLandingPage() {
-
-    if(completionEvents.landing) return;
-
-    let paramsLandingViews                = config.appEditor.panels.landingViews;
-        paramsLandingViews.id             = 'views';
-        paramsLandingViews.onDblClickItem = function(elemClicked) { openItem(elemClicked.attr('data-link')); }
-    
-    let paramsLandingSearch               = config.appEditor.panels.landingSearch;
-        paramsLandingSearch.id             = 'search';
-        paramsLandingSearch.onDblClickItem = function(elemClicked) { openItem(elemClicked.attr('data-link')); }   
-
-    let wsIdContext = config.wsContext.workspaceId || common.workspaceIds.equipments;
-
-    insertWorkspaceViews (wsIdContext, paramsLandingViews );
-    insertWorkspaceSearch(wsIdContext, paramsLandingSearch);
-
-    completionEvents.landing = true;
-
-}
-
-
-
-// Start Editor
-function openItem(link) {
-
-    insertContextMenuEntries(link);
-    appendOverlay(false);
-    updateURLLink(link);
-
-    links.context = link;
-
-    $.get('/plm/details', { link : link }, function(response) {
-
-        urlParameters.title = response.data.title;
-
-        $('body').addClass('screen-main').removeClass('screen-landing');
-        $('#header-subtitle').html(urlParameters.title).removeClass('hidden');
-        $('#overlay').hide();        
-
-        links.mcad = getSectionFieldValue(response.data.sections, config.wsContext.fieldIds.mcad , '', 'link');
-        links.ecad = getSectionFieldValue(response.data.sections, config.wsContext.fieldIds.ecad , '', 'link');
-        links.pbom = getSectionFieldValue(response.data.sections, config.wsContext.fieldIds.pbom , '', 'link');
-
-        insertViewer(links.mcad, { 
-            cacheInstances     : true,
-            cacheBoundingBoxes : true,
-            features           : config.appEditor.viewerFeatures,
-            // afterCompletion    : function(id) { afterViewerCompletion(id); }
-        });
-
-        let paramsMEBOM = config.appEditor.panels.insertMEBOM;
-            paramsMEBOM.id                 = 'mebom';
-            paramsMEBOM.dragable           = false;
-            paramsMEBOM.dropable           = false;
-            paramsMEBOM.afterCompletion    = function(id, data)    { afterMEBOMCompletion(id, data); };
-            paramsMEBOM.onClickItem        = function(elemClicked) { onClickMEItem(elemClicked); };
-            paramsMEBOM.additionalRequests = [ $.get('/plm/grid', { link : links.ecad} ) ];
-
-
-        for(let workspace of workspaces) {
-            workspace.link = getSectionFieldValue(response.data.sections, workspace.fieldId, '', 'link');
-            paramsMEBOM.additionalRequests.push($.get('/plm/grid', { link : workspace.link }));
-        }
-
-        insertBOM(links.mcad, paramsMEBOM);
-
-        let paramsPBOM = config.appEditor.panels.insertPBOM;
-            paramsPBOM.id                 = 'pbom';
-            paramsPBOM.dragable           = false;
-            paramsPBOM.dropable           = false;
-            paramsPBOM.editable           = true;
-            paramsPBOM.afterCompletion    = function(id, data)    { afterPBOMCompletion(id, data); };
-            paramsPBOM.additionalRequests = [ ];
-
-        insertBOM(links.pbom, paramsPBOM);
-
-    });
-
-}
-
-
-
-// M/E BOM Tree
-function afterMEBOMCompletion(id, data) {
-
-    let mappedItems    = [];
-    let ecadItems      = [];
-    let elemTBody      = $('#mebom-tbody');
-    let alignmentTypes = [];
-
-    for(let workspace of workspaces) alignmentTypes.push(workspace.label);
-
-
-    $('#mebom-tbody .tree-item').each(function() { $(this).addClass('mcad-item'); });
-
-    getMappingTablesData(data.dataAdditional);
-
-    console.log(mappingTablesData);
-
-    for(let eItem of data.dataAdditional[0].data) {
-
-        let item = {
-            link        : getGridRowValue(eItem, config.ecadBOM.fieldIds.item       , '', 'link'),
-            partNumber  : getGridRowValue(eItem, config.ecadBOM.fieldIds.partNumber , ''),
-            title       : getGridRowValue(eItem, config.ecadBOM.fieldIds.title      , ''),
-            className   : getGridRowValue(eItem, config.ecadBOM.fieldIds.class      , '', 'title'),
-            linkMapping : getGridRowValue(eItem, config.ecadBOM.fieldIds.linkMapping, '')
-        }
-
-        let isAlignmentType = alignmentTypes.includes(item.className);
-
-        console.log(item);
-
-        if(!isAlignmentType) {
-            item.level = 2;
-            ecadItems.push(item);
-        } else {
-            mappedItems.push(item);
-        }
-
-    }
-
-    sortArray(ecadItems, 'className');
-
-    console.log(ecadItems);
-    console.log(mappedItems);
-    console.log(mappingTablesData);
-    
-    insertMappingTableEntries();
-    
-    let prevClassName = '';
-
-    for(let ecadItem of ecadItems) {
-
-        if(prevClassName !== ecadItem.class) {
-
-            let elemRowGroup = genTreeRow('mebom', {
-                title       : ecadItem.className,
-                hasChildren : true,
-                level       : 1
-            });
-
-            elemRowGroup.appendTo(elemTBody);
-
-        }
-
-            let elemRowItem = genTreeRow('mebom', ecadItem);
-                elemRowItem.appendTo(elemTBody);        
-                elemRowItem.addClass('class-cable');
-
-        prevClassName = ecadItem.class;
-
-    }
-
-
-    
-    setLeafItemsDragable();
-    treeInsertIconColumn('mebom');
-
-    if(settings['mebom'].collapseContents) collapseAllNodes('mebom');
-
-}
-function getMappingTablesData(additionalData) {
-
-    mappingTablesData = [];
-
-    for(let index = 1; index < additionalData.length; index++) {
-
-        let mappingTable = additionalData[index].data;
-
-        for(let mappingRow of mappingTable) {
-            let mapping = {
-                link        : getGridRowLink(mappingRow),
-                tag         : getGridRowValue(mappingRow, config.mappingTables.fieldIds.tag, ''),
-                partNumber  : getGridRowValue(mappingRow, config.mappingTables.fieldIds.partNumber, ''),
-                linkECAD    : getGridRowValue(mappingRow, config.mappingTables.fieldIds.linkECAD, '', 'link'),
-                title       : getGridRowValue(mappingRow, config.mappingTables.fieldIds.linkECAD, '', 'title'),
-                locMCAD     : getGridRowValue(mappingRow, config.mappingTables.fieldIds.locMCAD, ''),
-                locViewer   : getGridRowValue(mappingRow, config.mappingTables.fieldIds.locViewer, ''),
-                linkECADBOM : getGridRowValue(mappingRow, config.mappingTables.fieldIds.linkECADBOM, ''),
-                index       : mappingTablesData.length
-            }
-            mappingTablesData.push(mapping);
-        }
-
-    }
-
-}
-function insertMappingTableEntries() {
-
-    $('#mebom-tbody .content-item').each(function() {
-
-        let elemTreeItem = $(this);
-        let treeItemPath = elemTreeItem.attr('data-number-path');
-        let toggleNode   = false;
-
-        for(let mapping of mappingTablesData) {
-
-            if(mapping.locMCAD === treeItemPath) {
-
-                mapping.level = Number(elemTreeItem.attr('data-level')) + 1;
-                toggleNode    = true;
-
-                let elemTreeRow = genTreeRow('mebom', mapping);
-
-                    elemTreeRow.insertAfter(elemTreeItem);
-                    elemTreeRow.addClass('ecad-item');
-                    elemTreeRow.attr('data-mapping-index', mapping.index);
-
-                if(mapping.linkECADBOM === '') elemTreeRow.addClass('missing');
-                
-            }
-
-        }
-
-        if(toggleNode) treeToggleItemNodeClass(elemTreeItem);
-
-    });
-
-}
-function setLeafItemsDragable() {
-
-    $('#mebom-tbody .content-item.leaf').each(function() {
-    
-        let elemRow = $(this);
-
-        elemRow.attr('draggable'  , 'true');
-        elemRow.attr('ondragstart', function() {});
-        elemRow.attr('ondragend'  , function() {});
-    
-    });
-
-}
-
-
-
-// Process BOM Tree
-function afterPBOMCompletion(id, data) {
-
-    let elemControls = $('#pbom-actions');
-
-    $('<div></div>').prependTo(elemControls)
-        .addClass('button')
-        .addClass('icon')
-        .addClass('icon-add')
-        .click(function() {
-            insertNewPBOMNode(null);
-        });
-
-    
-
-}
-
-
-// M/E BOM Functionality
-function onClickMEItem(elemClicked){
-
-    console.log('onClickMEItem');
-
-    let partNumber = elemClicked.attr('data-part-number')   || '';
-    let root       = elemClicked.attr('data-root-link')     || '';
-    let path       = elemClicked.attr('data-number-path')   || '';
-    let mapIndex   = elemClicked.attr('data-mapping-index') || '';
-    // console.log(Number(mapIndex));
-    let instance   = (mapIndex === '') ? '' : mappingTablesData[Number(mapIndex)].locViewer;
-
-    // console.log(elemClicked.attr('data-mapping-index'));
-    // console.log(mapIndex);
-    // console.log(instance);
-    // console.log(typeof mapIndex);
-    // console.log(mappings[mapIndex]);
-
-console.log(partNumber, root, path, instance);
-
-    crossHighlight(partNumber, root, path, instance);
-
-}
-function crossHighlight(partNumber, root, path, instance) {
-
-    $('*').removeClass('selected');
-
-    // viewerHighlightInstances(partNumber, null, path, {});
-
-    if(instance === '') viewerSelectModels([partNumber]);
-    else {
-        console.log(instance);
-        viewerHighlightInstances(partNumber, null, [instance], {});
-    }
-
-
-    // console.log(partNumber, root, path, instance);
-
-}
-
-
-
-// Process BOM Functionality
-function insertNewPBOMNode(elemParent) {
-
-    console.log('insertNewPBOMNode');
-
-    let elemRow = genTreeRow('pbom', {
-        hasChildren : true,
-        title : 'new',
-        level : 1
-    });
-
-    elemRow.addClass('process');
-    elemRow.attr('ondragenter', 'onTreeDragEnter(event)');
-    elemRow.attr('ondragover' , 'onTreeDragOver(event)' );
-    elemRow.attr('ondragleave', 'onTreeDragLeave(event)');
-    elemRow.attr('ondrop'     , 'onTreeDrop(event)'     );    
-
-
-    console.log(elemParent);
-    console.log($('#pbom-tbody').length);
-
-    if(elemParent === null) {
-
-        elemRow.appendTo($('#pbom-tbody'));
-
-    }
-
-    $('#pbom-no-data').addClass('hidden');
-    $('#pbom-content').show();
-
-}
-function onTreeDrop(e) {
-
-    console.log('onTreeDrop');
-
-    e.preventDefault();
-    e.stopPropagation();
-
-    const elemTarget  = $(e.target).closest('.tree-item');
-    const elemDragged = $('.dragged').first();
-    const level       = Number(elemTarget.attr('data-level')) + 1;
-
-    console.log(level);
-    console.log(elemTarget.length);
-    console.log(elemDragged.attr('data-title'));
-
-    let elemTreeRow = genTreeRow('pbom', {
-        title : elemDragged.attr('data-title'),
-        level : level
-    });
-
-    elemTreeRow.insertAfter(elemTarget);
-
-    // const isNode           = elemTarget.hasClass('node');
-
-    // const elemItem         = elemDragged.closest('.tree-item');
-    // const levelBase        = elemItem.attr('data-level');
-    // const levelTarget      = (isNode) ? Number(elemTarget.attr('data-level')) + 1 : elemTarget.attr('data-level');
-    // const levelDiff        = levelTarget - levelBase;
-    // const listFamily       = getFamily(elemItem);
-    // const prevParent       = getParent(elemItem);
-
-    // let elemParent = $(e.target).closest('.tree-item');
-
-    // // for(let index = (listFamily.length - 1); index >= 0; index--) {
-    // for(let elemItem of listFamily) {
-
-    //     const levelNew         = Number(elemItem.attr('data-level')) + levelDiff;
-    //     const elemEditor       = getMatchById(elemItem);
-    //     const elemEditorParent = getMatchById(elemParent);
-
-    //       elemItem.attr('data-level', levelNew);
-    //     elemEditor.attr('data-level', levelNew);
-
-    //       elemItem.insertAfter(elemParent);
-    //     elemEditor.insertAfter(elemEditorParent);
-
-    //     if(prevParent !== null) treeToggleItemNodeClass(prevParent);
-
-    //     setLevelClass(elemItem  , levelNew);
-    //     setLevelClass(elemEditor, levelNew);
-
-    //     elemParent = elemItem;
-
-    // }
-
-    $('.dragged'   ).removeClass('dragged');
-    $('.drag-hover').removeClass('drag-hover');
-
-    // setNumbersAndLevels();
-
-}
-
-
 // Startup
-// function setApplicationTitles() {
+function setApplicationTitles() {
     
-//     $.get('/plm/descriptor', { link : links.bop }, function(response) {
-//         $('#header-subtitle').html(response.data);
-//         $('#process-title'  ).html(response.data);
-//     });
+    // $.get('/plm/descriptor', { link : links.bop }, function(response) {
+    //     $('#header-subtitle').html(response.data);
+    //     $('#process-title'  ).html(response.data);
+    // });
 
-// }
-// function afterSourceBOMCompletion(id, data) {
+}
+function afterSourceBOMCompletion(id, data) {
 
-//     bomPartsList = data.bomPartsList;
+    bomPartsList = data.bomPartsList;
 
-//     // $('<div></div>').prependTo($('#bom-controls'))
-//     //     .addClass('button')
-//     //     .addClass('icon')
-//     //     .addClass('icon-viewer')
-//     //     .attr('title', 'Apply process matching colors to viewer')
-//     //     .attr('id', 'apply-colors')
-//     //     .click(function() {
-//     //         $(this).toggleClass('main');
-//     //         applyViewerColors();
-//     //     });
+    // $('<div></div>').prependTo($('#bom-controls'))
+    //     .addClass('button')
+    //     .addClass('icon')
+    //     .addClass('icon-viewer')
+    //     .attr('title', 'Apply process matching colors to viewer')
+    //     .attr('id', 'apply-colors')
+    //     .click(function() {
+    //         $(this).toggleClass('main');
+    //         applyViewerColors();
+    //     });
 
-//     let elemTHeadRow = $('#' + id + '-thead-row');
+    let elemTHeadRow = $('#' + id + '-thead-row');
 
-//     $('<th></th>').appendTo(elemTHeadRow).addClass('column-process').html('Process');
-//     $('<th></th>').appendTo(elemTHeadRow).addClass('column-icon').html('');
+    $('<th></th>').appendTo(elemTHeadRow).addClass('column-process').html('Process');
+    $('<th></th>').appendTo(elemTHeadRow).addClass('column-icon').html('');
 
-//     $('#' + id + '-tbody').children().each(function() {
+    $('#' + id + '-tbody').children().each(function() {
 
-//         let elemRow = $(this);
-//         let isLeaf  = elemRow.hasClass('leaf');
-//         let mob     = $(this).find('.tree-column-make_or_buy').html();
+        let elemRow = $(this);
+        let isLeaf  = elemRow.hasClass('leaf');
+        let mob     = $(this).find('.tree-column-make_or_buy').html();
 
-//         $('<td></td>').appendTo(elemRow).addClass('column-process');
+        $('<td></td>').appendTo(elemRow).addClass('column-process');
 
-//         if(mob === 'Stock') {
-//             elemRow.addClass('status-transparent');
-//         } else if(isLeaf) {
-//             elemRow.addClass('status-red');
-//         } else {
-//             elemRow.addClass('status-red');
-//         }
+        if(mob === 'Stock') {
+            elemRow.addClass('status-transparent');
+        } else if(isLeaf) {
+            elemRow.addClass('status-red');
+        } else {
+            elemRow.addClass('status-red');
+        }
 
-//         $('<td></td>').appendTo(elemRow).addClass('column-icon');
+        $('<td></td>').appendTo(elemRow).addClass('column-icon');
         
-//     });
+    });
 
-//     insertBOMMatches(links.bop);
+    insertBOMMatches(links.bop);
 
-// }
+}
 
 
 
 // Viewer selection to highlight BOM entry
-// function onViewerSelectionChanged(event) {
+function onViewerSelectionChanged(event) {
 
-    // if(viewerHideSelected(event)) return;
+    if(viewerHideSelected(event)) return;
 
-    // viewerGetSelectedPartNumber(event, function(partNumber) {
-    //     let bomItems = bomDisplayItemByPartNumber(partNumber, true);
-    //     if(bomItems.links.length > 0) {
-    //         selectBOMNode(bomItems.elements[0]);
-    //     }
-    //     applyViewerColors();
-    // });
+    viewerGetSelectedPartNumber(event, function(partNumber) {
+        let bomItems = bomDisplayItemByPartNumber(partNumber, true);
+        if(bomItems.links.length > 0) {
+            selectBOMNode(bomItems.elements[0]);
+        }
+        applyViewerColors();
+    });
 
-// }
+}
 function applyViewerColors() {
 
     let elemButton = $('#apply-colors');
@@ -796,6 +597,7 @@ function applyViewerColors() {
 
 
 // If no Manufacturing Process is defined by the URL, display the given selection dialog
+
 function insertBOMMatches(link) {
 
     if(isBlank(link)) return;
@@ -1320,117 +1122,125 @@ function clickMaterial(elemClicked) {
 
 
 // Handling of Operations
-function insertOperations() {
+// function insertOperations() {
 
-    $('#materials').html('');
+//     $('#materials').html('');
 
-    if(isBlank(links.operation)) return;
+//     if(isBlank(links.operation)) return;
 
-    let requests = [
-        $.get('/plm/bom', { link : links.item     , viewId : wsConfig.items.bomViewId     , depth : 1 }),
-        $.get('/plm/bom', { link : links.process  , viewId : wsConfig.processes.bomViewId , depth : 1 }),
-        $.get('/plm/bom', { link : links.operation, viewId : wsConfig.operations.bomViewId, depth : 2 })
-    ];
+//     let requests = [
+//         $.get('/plm/bom', { link : links.item     , viewId : wsConfig.items.bomViewId     , depth : 1 }),
+//         $.get('/plm/bom', { link : links.process  , viewId : wsConfig.processes.bomViewId , depth : 1 }),
+//         $.get('/plm/bom', { link : links.operation, viewId : wsConfig.operations.bomViewId, depth : 2 })
+//     ];
 
-    Promise.all(requests).then(function(responses) {
+//     Promise.all(requests).then(function(responses) {
 
-        let boMaterials   = getBOMPartsList({ viewFields : wsConfig.items.bomViewFields}     , responses[0].data);
-        let boProcesses   = getBOMPartsList({ viewFields : wsConfig.processes.bomViewFields} , responses[1].data);
-        let boOperations  = getBOMPartsList({ viewFields : wsConfig.operations.bomViewFields}, responses[2].data);
-        let elemOperation = null;
+//         let boMaterials   = getBOMPartsList({ viewFields : wsConfig.items.bomViewFields}     , responses[0].data);
+//         let boProcesses   = getBOMPartsList({ viewFields : wsConfig.processes.bomViewFields} , responses[1].data);
+//         let boOperations  = getBOMPartsList({ viewFields : wsConfig.operations.bomViewFields}, responses[2].data);
+//         let elemOperation = null;
 
-        for(let nodeOperations of boOperations) {
-            if(nodeOperations.level === 1) {
-                elemOperation = insertOperation({
-                    link                  : nodeOperations.link,
-                    id                    : nodeOperations.dmsId,
-                    edgeId                : nodeOperations.edgeId,
-                    number                : nodeOperations.number,
-                    quantity              : nodeOperations.quantity,
-                    linkParent            : nodeOperations.linkParent,
-                    code                  : nodeOperations.details[wsConfig.operations.fields.code],
-                    name                  : nodeOperations.details[wsConfig.operations.fields.name],
-                    type                  : nodeOperations.details[wsConfig.operations.fields.type],
-                    image                 : nodeOperations.details[wsConfig.operations.fields.image],
-                    instructions          : nodeOperations.details[wsConfig.operations.fields.instructions],
-                    leadTime              : nodeOperations.details[wsConfig.operations.fields.leadTime],
-                    ctHours               : nodeOperations.details[wsConfig.operations.fields.ctHours],
-                    ctMinutes             : nodeOperations.details[wsConfig.operations.fields.ctMinutes],
-                    ctSeconds             : nodeOperations.details[wsConfig.operations.fields.ctSeconds],
-                    ctHoctMillisecondsurs : nodeOperations.details[wsConfig.operations.fields.ctMilliseconds],
-                    noOfTimes             : nodeOperations.quantity,
-                    fusionTeam            : nodeOperations.details[wsConfig.operations.fields.fusionTeam],
-                    description           : nodeOperations.details.DESCRIPTION
-                });
-            } else if(nodeOperations.level === 2) {
-                // console.log(nodeOperations);
-                let wsId = nodeOperations.link.split('/')[4];
-                // console.log(wsId);
-                // console.log(wsConfig.items.workspaceId);
-                if(wsId == wsConfig.items.workspaceId) {
+//         for(let nodeOperations of boOperations) {
+//             if(nodeOperations.level === 1) {
+//                 elemOperation = insertOperation({
+//                     link                  : nodeOperations.link,
+//                     id                    : nodeOperations.dmsId,
+//                     edgeId                : nodeOperations.edgeId,
+//                     number                : nodeOperations.number,
+//                     quantity              : nodeOperations.quantity,
+//                     linkParent            : nodeOperations.linkParent,
+//                     code                  : nodeOperations.details[wsConfig.operations.fields.code],
+//                     name                  : nodeOperations.details[wsConfig.operations.fields.name],
+//                     type                  : nodeOperations.details[wsConfig.operations.fields.type],
+//                     image                 : nodeOperations.details[wsConfig.operations.fields.image],
+//                     instructions          : nodeOperations.details[wsConfig.operations.fields.instructions],
+//                     leadTime              : nodeOperations.details[wsConfig.operations.fields.leadTime],
+//                     ctHours               : nodeOperations.details[wsConfig.operations.fields.ctHours],
+//                     ctMinutes             : nodeOperations.details[wsConfig.operations.fields.ctMinutes],
+//                     ctSeconds             : nodeOperations.details[wsConfig.operations.fields.ctSeconds],
+//                     ctHoctMillisecondsurs : nodeOperations.details[wsConfig.operations.fields.ctMilliseconds],
+//                     noOfTimes             : nodeOperations.quantity,
+//                     fusionTeam            : nodeOperations.details[wsConfig.operations.fields.fusionTeam],
+//                     description           : nodeOperations.details.DESCRIPTION
+//                 });
+//             } else if(nodeOperations.level === 2) {
+//                 // console.log(nodeOperations);
+//                 let wsId = nodeOperations.link.split('/')[4];
+//                 // console.log(wsId);
+//                 // console.log(wsConfig.items.workspaceId);
+//                 if(wsId == wsConfig.items.workspaceId) {
 
-                    console.log(nodeOperations);
+//                     console.log(nodeOperations);
 
-                    insertOperationPart(elemOperation, {
-                        link       : nodeOperations.link,
-                        partNumber : nodeOperations.title.split(' - ')[0],
-                        quantity   : nodeOperations.quantity,
-                        title      : nodeOperations.title,
-                        edgeId     : nodeOperations.edgeId
-                    });
+//                     insertOperationPart(elemOperation, {
+//                         link       : nodeOperations.link,
+//                         partNumber : nodeOperations.title.split(' - ')[0],
+//                         quantity   : nodeOperations.quantity,
+//                         title      : nodeOperations.title,
+//                         edgeId     : nodeOperations.edgeId
+//                     });
 
-                }
-            }
-        }
+//                 }
+//             }
+//         }
 
-        $('#process-operations-list').find('select').on('change', function() {
-            $(this).closest('.operation').addClass('changed');
-        });
-        $('#process-operations-list').find('input').on('change', function() {
-            $(this).closest('.operation').addClass('changed');
-        });
-        $('#process-operations-list').find('textarea').on('change', function() {
-            $(this).closest('.operation').addClass('changed');
-        });
+//         $('#process-operations-list').find('select').on('change', function() {
+//             $(this).closest('.operation').addClass('changed');
+//         });
+//         $('#process-operations-list').find('input').on('change', function() {
+//             $(this).closest('.operation').addClass('changed');
+//         });
+//         $('#process-operations-list').find('textarea').on('change', function() {
+//             $(this).closest('.operation').addClass('changed');
+//         });
 
-        for(let nodeMaterial of boMaterials) {
-            for(let nodeProcess of boProcesses) {
+//         for(let nodeMaterial of boMaterials) {
+//             for(let nodeProcess of boProcesses) {
 
-                let linkProcessItem = nodeProcess.details[wsConfig.processes.fields.bom];
+//                 let linkProcessItem = nodeProcess.details[wsConfig.processes.fields.bom];
 
-                if(!isBlank(linkProcessItem)) linkProcessItem = linkProcessItem.link;
+//                 if(!isBlank(linkProcessItem)) linkProcessItem = linkProcessItem.link;
 
-                if(nodeMaterial.link === linkProcessItem) {
-                    nodeMaterial.source = nodeProcess;
-                    break;
-                }
+//                 if(nodeMaterial.link === linkProcessItem) {
+//                     nodeMaterial.source = nodeProcess;
+//                     break;
+//                 }
 
-            }
-        }
-        for(let nodeMaterial of boMaterials) {
+//             }
+//         }
+//         for(let nodeMaterial of boMaterials) {
 
-            insertMaterial(nodeMaterial);
+//             insertMaterial(nodeMaterial);
 
-        }
+//         }
 
-        updateProcessEditorMaterialsList();
+//         updateProcessEditorMaterialsList();
 
-        // insertBOMPartsList();
+//         // insertBOMPartsList();
 
-    });
+//     });
 
-}
+// }
 function insertOperation(data) {
 
     if(isBlank(data)) return;
 
-    if(isBlank(data.link          )) data.link           = '';
+    data.link       = data.link       || '';
+    data.edgeId     = data.edgeId     || '';
+    data.number     = data.number     || '';
+    data.quantity   = data.quantity   || '';
+    data.linkParent = data.linkParent || '';
+    data.code       = data.code       || '- NEW -';
+    data.type       = data.type       || '';
+
+    // if(isBlank(data.link          )) data.link           = '';
     if(isBlank(data.id            )) data.id             = '';
-    if(isBlank(data.edgeId        )) data.edgeId         = '';
-    if(isBlank(data.number        )) data.number         = '';
-    if(isBlank(data.quantity      )) data.quantity       = '';
-    if(isBlank(data.linkParent    )) data.linkParent     = '';
-    if(isBlank(data.code          )) data.code           = '- NEW -';
+    // if(isBlank(data.edgeId        )) data.edgeId         = '';
+    // if(isBlank(data.number        )) data.number         = '';
+    // if(isBlank(data.quantity      )) data.quantity       = '';
+    // if(isBlank(data.linkParent    )) data.linkParent     = '';
+    // if(isBlank(data.code          )) data.code           = '- NEW -';
     if(isBlank(data.name          )) data.name           = '';
     if(isBlank(data.type          )) data.type           = ''; else data.type = data.type.link;
     if(isBlank(data.image         )) data.image          = '';
@@ -1513,7 +1323,7 @@ function insertOperation(data) {
             e.preventDefault();
             e.stopPropagation();
             $(this).closest('.operation').addClass('hidden');
-            updatePosNumbers();
+            updateOperationsPosNumbers();
         }) ;
 
     $('<div></div>').appendTo(elemActions)
@@ -1769,7 +1579,7 @@ function dropOperation(e) {
     } else {
 
         elemDragged.insertBefore(elemTarget);
-        updatePosNumbers();
+        updateOperationsPosNumbers();
 
     }
 
@@ -1824,7 +1634,7 @@ function dropOperation(e) {
     $('.drag-hover').removeClass('drag-hover');
 
 }
-function updatePosNumbers() {
+function updateOperationsPosNumbers() {
 
     let number = 1;
 

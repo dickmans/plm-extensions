@@ -146,16 +146,17 @@ router.get('/template', async function(req, res, next) { launch('tutorial/1-temp
    ------------------------------------------------------------------------------ */
 router.get('/assets'       , async function(req, res, next) { launch('dev/assets'       , '', 'Asset Management'                 , req, res, next); });
 router.get('/browser'      , async function(req, res, next) { launch('dev/browser'      , '', 'PLM Browser'                      , req, res, next); });
+router.get('/bop'          , async function(req, res, next) { launch('dev/bop'          , 'bop', 'Bill of Processes Editor'      , req, res, next); });
 router.get('/change'       , async function(req, res, next) { launch('dev/change'       , '', 'Change Manager'                   , req, res, next); });
 router.get('/configurator' , async function(req, res, next) { launch('dev/configurator' , '', 'Product Configuration Editor'     , req, res, next); });
 router.get('/control'      , async function(req, res, next) { launch('dev/control'      , '', 'Remote Device Control'            , req, res, next); });
 router.get('/customer'     , async function(req, res, next) { launch('dev/customer'     , '', 'Customer Services'                , req, res, next); });
-router.get('/dpp'          , async function(req, res, next) { launch('dev/dpp'          , '', 'Digital Product Passports'        , req, res, next); });
+router.get('/dpp'          , async function(req, res, next) { launch('dev/dpp'          , 'dpp', 'Digital Product Passports'     , req, res, next); });
+router.get('/inspections'  , async function(req, res, next) { launch('dev/inspections'  , 'inspections', 'Quality Inspections'   , req, res, next); });
 router.get('/matrix'       , async function(req, res, next) { launch('dev/matrix'       , 'matrix', 'Matrix'                     , req, res, next); });
 router.get('/mbom-upgrade' , async function(req, res, next) { launch('dev/mbom-upgrade' , '', 'MBOM Upgrade Editor'              , req, res, next); });
-router.get('/mealign'      , async function(req, res, next) { launch('dev/mealign'      , 'mep', 'M/E Alignment'                 , req, res, next); });
-router.get('/mepbom'       , async function(req, res, next) { launch('dev/mepbom'       , 'mep', 'M/E & Process BOM Editor'      , req, res, next); });
-router.get('/mrp'          , async function(req, res, next) { launch('dev/sourcing'     , 'sourcing', 'Material Requirements Planning', req, res, next); });
+router.get('/mep'          , async function(req, res, next) { launch('dev/mep'          , 'mep', 'M/E/P Editor'              , req, res, next); });
+router.get('/mrp'          , async function(req, res, next) { launch('dev/mrp'     , 'mrp', 'Material Requirements Planning', req, res, next); });
 router.get('/pbom'         , async function(req, res, next) { launch('dev/pbom'         , '', 'Process BOM Editor'               , req, res, next); });
 router.get('/pdm'          , async function(req, res, next) { launch('dev/pdm'          , '', 'Vault Browser'                    , req, res, next); });
 router.get('/pdm-explorer' , async function(req, res, next) { launch('dev/pdm-explorer' , '', 'PDM Explorer'                     , req, res, next); });

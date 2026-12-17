@@ -1,0 +1,77 @@
+extends ../framework/layout
+
+block head
+
+    link(rel='stylesheet', href='/stylesheets/dev/inspections.css')
+
+    script(src='/javascripts/dev/inspections.js')
+
+block body
+
+    body.surface-level-1
+
+        #header.dark
+            #header-logo
+            #header-title= title
+            #header-subtitle.qi.hidden
+            #header-toolbar
+                #home.button.with-icon.icon-home.qi.default.hidden(title='Return to landing page') Landing Page
+                #header-avatar
+
+        #landing.screen.landing
+
+            .surface-level-1#mow
+            .surface-level-1#recents
+            .surface-level-2#views
+
+
+        #main.screen.desktop.hidden
+
+            .surface-level-1#item.pos-abs-max
+
+        #phone-overview.screen.mobile.hidden
+
+            //- Landing page: assigned, recent and all quality inspections
+            //- #qi-landing
+            //-     #qi-landing-tabs
+            //-         .button.selected(data-panel='mow') Assigned
+            //-         .button(data-panel='recents') Recent
+            //-         .button(data-panel='workspace-views') All
+                
+            //-     .surface-level-2#workspace-views
+            //-     .surface-level-1#recents
+
+            //- Desktop and tablet: summary of the inspection with part details, viewer and measurements
+            //- #qi-inspection.hidden
+            //-     .surface-level-1#item
+
+            //- Phone: overview of the inspection (part details, progress, start / continue)
+            #qi-phone-overview.hidden
+                #qi-phone-head
+                    #qi-phone-title
+                    #qi-phone-status
+                    select.button#qi-phone-workflow
+                #qi-phone-stats
+                #qi-phone-actions
+                    .button.default#qi-phone-start Start
+                .surface-level-2#qi-phone-details
+
+        #phone-entry.screen.mobile.hidden
+
+            //- Phone: 3D viewer on top, one measurement at the bottom
+            #qi-phone-capture.hidden
+                .viewer.surface-level-1#qi-phone-viewer
+                #qi-phone-measurement.surface-level-2
+                    .surface-level-2#qi-phone-row
+                    #qi-phone-entry
+                        .qi-field
+                            label(for='qi-phone-actual') Actual
+                            input#qi-phone-actual(type='number', step='any', inputmode='decimal')
+                            #qi-phone-result
+                        .qi-field
+                            label(for='qi-phone-comments') Comments
+                            input#qi-phone-comments(type='text')
+                    #qi-phone-nav
+                        .button.with-icon.icon-chevron-left#qi-phone-previous Previous
+                        .button.default#qi-phone-save Save
+                        .button.with-icon.icon-chevron-right#qi-phone-next Next

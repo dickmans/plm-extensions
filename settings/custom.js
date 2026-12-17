@@ -113,6 +113,8 @@ exports.applications = {
         //     workspaceId : null, // uses common.workspaceIds.items per default
         // }
     },
+    mep            : {},
+    mrp            : {},
     portal         : {
         // panels : {
         //     insertSearch    : {},

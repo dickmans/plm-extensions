@@ -34,7 +34,7 @@ block body
 
         #main.screen
 
-            .surface-level-1#dashboard.pos-abs-top
+            .surface-level-1#dashboard.pos-abs-top.no-scrollbar
                 .bars.box-shadow 
                     .bar#bar-type-empty 
                         .number#number-type-empty ?
@@ -56,13 +56,13 @@ block body
                     .sub 
                         .counter(onclick='filterEBOMByClassName("unreleased")') 
                             .number#number-unreleased-type ?
-                            .label No Procurement Type
+                            .label.nowrap No Procurement Type
                         .counter(onclick='filterEBOMByClassName("unreleased-no-supplier")')  
                             .number#number-unreleased-supplier ?
-                            .label Without Supplier
+                            .label.nowrap Without Supplier
                         .counter(onclick='filterEBOMByClassName("unreleased-make")') 
                             .number#number-unreleased-make ?
-                            .label Default Make Items
+                            .label.nowrap Default Make Items
                 .counters.box-shadow
                     .main(onclick='filterEBOMByClassName("long-lead-time")')  
                         .number#number-llt ?
@@ -73,10 +73,10 @@ block body
                             .label Longest Lead Time
                         .counter 
                             .number#number-llt-no-po ?
-                            .label Without Order
+                            .label.nowrap Without Order
                         .counter(onclick='filterEBOMByClassName("long-lead-time-no-supplier")') 
                             .number#number-llt-suppliers ?
-                            .label No Standard Supplier
+                            .label.nowrap No Standard Supplier
                 .progress.box-shadow
                     div 
                         .number#number-po-missing ?
@@ -101,10 +101,10 @@ block body
                     .sub 
                         .counter 
                             .number#number-suppliers-top ?
-                            .label Top Suppliers
+                            .label.nowrap Top Suppliers
                         .counter 
                             .number#number-suppliers-due ?
-                            .label Due Confirmations
+                            .label.nowrap Due Confirmations
             .surface-level-1#viewer.viewer
             .surface-level-1#tabs.tabs 
                 #tab-ebom

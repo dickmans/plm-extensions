@@ -1114,6 +1114,8 @@ function insertDetails(link, params, data) {
     if(isBlank(link)) return;
     if(isBlank(data)) data   = {};
 
+    params = params || {};
+
     const id = getPanelSettings('insertDetails', params, { link : link });
     
     genPanelElements(id);
@@ -6740,6 +6742,8 @@ function insertBOMPartsList(link, params) {
 
     const id = getPanelSettings('insertBOMPartsList', params, { link : link });
     
+    settings[id].bomPartsList = [];
+
     genPanelElements(id);   
     
     $('<select></select>').appendTo(genPanelToolbar(id, 'controls'))
@@ -6761,11 +6765,12 @@ function insertBOMPartsListData(id) {
     settings[id].viewId    = $('#' +  id + '-view-selector').val();
 
     let params = {
-        link          : settings[id].link,
-        depth         : settings[id].depth,
-        revisionBias  : settings[id].revisionBias,
-        viewId        : settings[id].viewId,
-        timestamp     : settings[id].timestamp
+        link            : settings[id].link,
+        depth           : settings[id].depth,
+        revisionBias    : settings[id].revisionBias,
+        viewId          : settings[id].viewId,
+        timestamp       : settings[id].timestamp,
+        getBOMPartsList : true
     }
 
     $.get('/plm/bom', params, function(response) {
@@ -6829,6 +6834,8 @@ function insertBOMPartsListData(id) {
             }
 
         }
+
+        settings[id].bomPartsList = parts;
 
         insertBOMPartsListDataDone(id, response);
         finishPanelContentUpdate(id, items);
@@ -9293,8 +9300,7 @@ function insertItemSummary(link, params) {
     const id = getPanelSettings('insertItemSummary', params, { link : link });
     
     genPanelElements(id);  
-
-
+    
     // let id = isBlank(params.id) ? 'item' : params.id;
     // let selectedTab = (isBlank(settings[id])) ? '' : settings[id].selectedTab;
 
